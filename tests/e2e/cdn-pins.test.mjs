@@ -1,5 +1,5 @@
 // ダッシュボードの HTML が外から読むスクリプトは、版を固定し（x.y.z）、integrity を付けていること。
-// 「@2」のような指定だと、新しい版がテストなしで利用者に届く（2026-12-03 に固定した。README の「CDN のライブラリーの版を上げる」）。
+// 「@2」のような指定だと、新しい版がテストなしで利用者に届く（2026-12-03 に固定した。docs/development.md の「CDN のライブラリーの版を上げる」）。
 // 2 つの画面で同じ版を使うことも確かめる。
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";

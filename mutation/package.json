@@ -1,7 +1,7 @@
 {
   "name": "agri-db-mutation",
   "private": true,
-  "description": "Mutation testing (mizchi/mutator) for the calculation tests, the same versions as field_plan. Installed here so the repository root has no package.json. See README, section \"Mutation testing\".",
+  "description": "Mutation testing (mizchi/mutator) for the calculation tests, the same versions as field_plan. Installed here so the repository root has no package.json. See docs/development.md, section \"Mutation testing\".",
   "type": "module",
   "devDependencies": {
     "@mizchi/mutator": "0.5.3",

@@ -3,7 +3,7 @@
 #   1. データの古さ: scripts/check_freshness.py。ふだんの取引日が 3 日以上欠けたら
 #   2. Supabase からの起動: 取り込み（daily_ingest.yml）が、24 時間、workflow_dispatch で 1 度も動いていなければ。
 #      トークンの期限切れなどで止まっても、GitHub の定時起動（保険）でデータは入り続けるので、1 では気づけない
-#      （直し方は README の「6-1. Supabase から定期起動する」）
+#      （直し方は docs/setup.md の「Supabase から取り込みを起動する」）
 name: Data freshness check
 
 on:
@@ -84,7 +84,7 @@ jobs:
             "データが新しくなりました。"
           sync_issue "$DISPATCH_TITLE" "$DISPATCH" \
             "24 時間、Supabase からの取り込みの起動（workflow_dispatch）がありません。データは GitHub の定時起動（保険）で入りますが、数時間遅れることがあります。確かめのログ: $RUN_URL
-          README の「6-1. Supabase から定期起動する」の「確認」の SQL で応答を見ます。401 ならトークンの期限切れなので、新しいトークンを発行して Vault の値を入れ替えます。" \
+          docs/setup.md の「Supabase から取り込みを起動する」の「確認」の SQL で応答を見ます。401 ならトークンの期限切れなので、新しいトークンを発行して Vault の値を入れ替えます。" \
             "Supabase からの起動が戻りました。"
 
       - name: Fail when something is wrong

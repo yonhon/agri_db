@@ -2,7 +2,7 @@
 -- GitHub Actions の定時起動（schedule）は数時間遅れることがあるため、GitHub の API で
 -- 手動実行と同じ経路（workflow_dispatch）から起動する。
 --
--- 事前に、GitHub のトークンを Vault に登録しておく（README の「6-1」を参照）。
+-- 事前に、GitHub のトークンを Vault に登録しておく（docs/setup.md の「Supabase から取り込みを起動する」を参照）。
 -- トークンはこのファイルにも、リポジトリのどこにも書かない。
 --
 -- このファイルは何度実行してもよい（同じ名前のジョブは上書きされる）。

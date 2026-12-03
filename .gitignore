@@ -16,10 +16,10 @@ log/
 # MCP サーバーへの計算の写し（dashboard/analytics.js から scripts/sync-mcp-lib.mjs が作る）
 supabase/functions/agri-mcp/lib/
 
-# jev-lint の判定の結果（README の「jev-lint」）
+# jev-lint の判定の結果（docs/development.md の「jev-lint」）
 .jev-lint/
 
-# Mutation testing（mizchi/mutator）の道具、前回の結果、報告（README の「Mutation testing」）
+# Mutation testing（mizchi/mutator）の道具、前回の結果、報告（docs/development.md の「Mutation testing」）
 mutation/node_modules/
 mutation/report/
 .mutator/

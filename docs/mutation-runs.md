@@ -1,6 +1,6 @@
 # Mutation testing の記録
 
-`node mutation/run.mjs` で全体を回した結果です（README の「Mutation testing」）。点数は、テストが気づいた変異の割合で、`mutator.accepted.json` に記録した等価な変異は数えません。
+`node mutation/run.mjs` で全体を回した結果です（docs/development.md の「Mutation testing」）。点数は、テストが気づいた変異の割合で、`mutator.accepted.json` に記録した等価な変異は数えません。
 
 | 日付 | mutator | ファイル | 点数 | 変異 | Killed | Timeout | Survived | NoCoverage | 記録した等価 | 時間 | メモ |
 |---|---|---|---|---|---|---|---|---|---|---|---|

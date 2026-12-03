@@ -14,18 +14,18 @@
 
 ライブラリーと道具の版の確かめです。
 
-- [ ] supabase-js と ECharts に新しい版があれば、README の「CDN のライブラリーの版を上げる」の手順で上げる
+- [ ] supabase-js と ECharts に新しい版があれば、docs/development.md の「CDN のライブラリーの版を上げる」の手順で上げる
 - [ ] `.github/workflows/deploy_mcp.yml` の Supabase CLI の版（固定している）に新しい版があれば、上げて配備を確かめる
 - [ ] Dependabot の PR が残っていないかを見る
 - [ ] `requirements.txt` のライブラリー（pdfplumber、PyMuPDF など）に新しい版があれば、上げて読み取りのテストを流す
 
 見張りとトークンの確かめです。
 
-- [ ] Supabase から取り込みを起動する GitHub のトークンの有効期限を見る。次の確かめまでに切れるなら、README の「6-1」の手順で入れ替える
+- [ ] Supabase から取り込みを起動する GitHub のトークンの有効期限を見る。次の確かめまでに切れるなら、docs/setup.md の「Supabase から取り込みを起動する」の手順で入れ替える
 - [ ] 半年の間に開いた「データの更新が止まっている」「Supabase からの取り込みの起動が止まっている」の Issue を見て、年末年始のほかに鳴った理由を確かめる
 - [ ] DB の容量（field_plan と共有。無料枠は 500 MB）と、そのうちの `source_pdfs` の大きさを確かめる
 
-計算のテストの効き目の確かめです（README の「Mutation testing」）。
+計算のテストの効き目の確かめです（docs/development.md の「Mutation testing」）。
 
 - [ ] `node mutation/run.mjs` で全体を回し、`node mutation/summary.mjs` の表を `docs/mutation-runs.md` に足す。前の記録より気づかない変異が増えていたら、テストを足す
 - [ ] field_plan で mutator の版を上げていたら、同じ版に上げ、全体を回して記録する

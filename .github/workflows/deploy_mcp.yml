@@ -64,7 +64,7 @@ jobs:
       - name: Check secret
         run: |
           if [ -z "$SUPABASE_ACCESS_TOKEN" ]; then
-            echo "::error::リポジトリのシークレット SUPABASE_ACCESS_TOKEN が未設定です（README の「11. Claude から市況データを使う（MCPサーバー）」を参照）"
+            echo "::error::リポジトリのシークレット SUPABASE_ACCESS_TOKEN が未設定です（docs/mcp.md の「配備」を参照）"
             exit 1
           fi
 

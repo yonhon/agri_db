@@ -1,8 +1,8 @@
 # GitHub Actions の版（actions/checkout など）が古くなったら、上げる PR を開く。週に 1 回、まとめて 1 つの PR にする。
 # 対象は github-actions だけ。ダッシュボードが CDN から読むライブラリー（supabase-js、ECharts）は HTML に書いているので
-# Dependabot は見ない。上げ方は README の「CDN のライブラリーの版を上げる」。
+# Dependabot は見ない。上げ方は docs/development.md の「CDN のライブラリーの版を上げる」。
 # mutation/ の npm（mutator と Vitest）も対象にしない。版は field_plan に合わせて上げ、上げたら全体を回して
-# docs/mutation-runs.md に足す（README の「Mutation testing」）。Dependabot の PR では、これが抜ける。
+# docs/mutation-runs.md に足す（docs/development.md の「Mutation testing」）。Dependabot の PR では、これが抜ける。
 version: 2
 updates:
   - package-ecosystem: github-actions

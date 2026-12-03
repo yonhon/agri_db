@@ -1,6 +1,6 @@
 # Implementation rules
 
-Rules to follow when writing or changing code in agri_db. Before a commit, `jev-lint` checks each change against this file (README, section "12. テストと CI"). Decisions and their reasons are in `docs/decisions.md` (Japanese).
+Rules to follow when writing or changing code in agri_db. Before a commit, `jev-lint` checks each change against this file (`docs/development.md`, section "jev-lint"). Decisions and their reasons are in `docs/decisions.md` (Japanese).
 
 agri_db has three parts that share one Supabase database (also used by field_plan, a separate app):
 
@@ -24,13 +24,13 @@ agri_db has three parts that share one Supabase database (also used by field_pla
 - **Keep `dashboard/analytics.js` free of the DOM, `window` and `echarts`.** The MCP server runs it in Deno.
 - **Never edit or commit `supabase/functions/agri-mcp/lib/`.** It is a generated copy (in `.gitignore`). When you share another file, add it to `SHARED` in `scripts/sync-mcp-lib.mjs` and to `paths` in `.github/workflows/deploy_mcp.yml`.
 - **Calculation tests import `test` from `tests/test-api.mjs`, not from `node:test`.** They run under `node --test` and, for mutation testing, under Vitest.
-- **When you change `dashboard/analytics.js`, run `node mutation/run.mjs --since HEAD` before the commit and check that the tests notice errors.** If a Survived or NoCoverage mutant appears where you changed code, add a test. Record a mutant that gives the same result however it is rewritten with `node mutation/run.mjs accept <key> --reason "等価: reason"` and commit `mutator.accepted.json`; do not record one you cannot show to be equivalent. mutator and its version follow field_plan (README, section "Mutation testing").
+- **When you change `dashboard/analytics.js`, run `node mutation/run.mjs --since HEAD` before the commit and check that the tests notice errors.** If a Survived or NoCoverage mutant appears where you changed code, add a test. Record a mutant that gives the same result however it is rewritten with `node mutation/run.mjs accept <key> --reason "等価: reason"` and commit `mutator.accepted.json`; do not record one you cannot show to be equivalent. mutator and its version follow field_plan (`docs/development.md`, section "Mutation testing").
 - **When a change should not move any number, compare the dashboard before and after.** Record the KPI cards, the weekly map and both phase charts for several items, periods and scales, and check they are the same. When a change does move numbers, say so in `dashboard/updates.json`.
 
 ## Dashboard
 
 - **Create every Supabase client with `auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }`.** The dashboard is served from the same origin as field_plan (`yonhon.github.io`), so a default client reads field_plan's login from `localStorage`, refreshes its token before loading data, and can sign the user out of field_plan.
-- **Load an outside script only with a fixed `x.y.z` version, an `integrity` hash and `crossorigin="anonymous"`, and use the same version on both pages.** `tests/e2e/cdn-pins.test.mjs` checks this. A range such as `@2` sends a new release to users without any test. The upgrade steps are in the README, section "CDN のライブラリーの版を上げる".
+- **Load an outside script only with a fixed `x.y.z` version, an `integrity` hash and `crossorigin="anonymous"`, and use the same version on both pages.** `tests/e2e/cdn-pins.test.mjs` checks this. A range such as `@2` sends a new release to users without any test. The upgrade steps are in `docs/development.md`, section "CDN のライブラリーの版を上げる".
 - **When `app.js` imports a new module, make the build in `.github/workflows/deploy_dashboard.yml` hash that module before `app.js`.** The build adds a content hash to each file name and rewrites the names in the HTML and the JS files. A module hashed after its importer leaves the importer's hash computed from the old name.
 - **Show the first screen from the recent rows, then load the older rows.** `loadRows` renders once the recent rows arrive. Do not add a request that the first render waits for.
 - **Do not let tests count as visits.** The end-to-end tests block `usage_events`; keep any new test that opens the pages doing the same.
