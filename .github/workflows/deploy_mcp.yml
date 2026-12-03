@@ -57,13 +57,15 @@ jobs:
             exit 1
           fi
 
+      # 版は固定する（field_plan と同じ）。latest だと、CLI の変更で配備がいきなり止まる（2026-12-03 に 3.0 で起きた）
       - name: Setup Supabase CLI
-        uses: supabase/setup-cli@v1
+        uses: supabase/setup-cli@v3
         with:
-          version: latest
+          version: 3.2.0
 
+      # 本番に配備してよいかの確かめ（CLI 3.0 から）は、ここでは聞けないので --yes で通す
       - name: Deploy agri-mcp
-        run: supabase functions deploy agri-mcp --project-ref "$SUPABASE_PROJECT_REF" --no-verify-jwt
+        run: supabase functions deploy agri-mcp --remote="$SUPABASE_PROJECT_REF" --no-verify-jwt --yes
 
       - name: Smoke test
         run: |
