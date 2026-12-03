@@ -111,6 +111,8 @@ select status_code, content, error_msg, created from net._http_response order by
   - `high_price`, `avg_price`, `low_price`, `quantity`
   - `raw_line`（元行を保持）
   - `parse_confidence`（暫定的な抽出信頼度）
+- PDF そのもの（`source_pdfs`。内容の sha256 ごとに 1 行。anon からは読めない）
+  - 市況PDFの公開は 1〜2 週間で終わるので、読み取りのテストと、後から読み直すために残す（2026-11-20 以降と 2026-04-16）
 
 ## 8. 構造化抽出の現仕様
 
@@ -123,6 +125,26 @@ select status_code, content, error_msg, created from net._http_response order by
   - GitHub の標準通知（失敗通知メール/通知設定）で検知可能
 
 PDFレイアウトの差異により誤抽出が混ざる可能性があるため、`raw_line` を見ながらルール改善する運用を想定しています。
+
+### 読み取りのテスト
+
+保存した PDF のうち数日分について、読み取りの結果を期待値（`tests/fixtures/parser/<取引日>.json`）として固定しています。
+PDF は公開リポジトリに置かず、テストのときに DB の `source_pdfs` から読むので、`SUPABASE_DB_URL` が要ります（無いときは飛ばします）。
+
+```bash
+python -m unittest discover -s tests -p "test_*.py"
+```
+
+- 読み取りの結果が期待値と同じか
+- 期待値が、読み取りとは別の方法（PDF の文字を 1 行ずつ）で読んだ品目・数量・値段と同じか
+
+読み取りを直して結果が変わったときは、差分が意図どおりかを確かめてから、期待値を作り直します。
+日を足すときも同じスクリプトを使います（例：特別な日や、読み取りで問題の出た日）。
+
+```bash
+python scripts/freeze_parser_fixtures.py --all          # 期待値のある日をすべて作り直す
+python scripts/freeze_parser_fixtures.py 2026-12-29     # 日を足す
+```
 
 ## 9. ダッシュボード（ECharts）を表示する
 

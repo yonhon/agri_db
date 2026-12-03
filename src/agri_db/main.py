@@ -101,6 +101,10 @@ def is_zero_like(text: str) -> bool:
 
 def pick_first_numeric_token(text: str) -> str:
     normalized = normalize_text_for_parse(text)
+    # 表の枠線が欠けた欄（各頁の最後の行など）は PDF の単語をつないで埋めるので、
+    # 「1, 026」「444. 00」のように数字の途中に空白が入る。詰めないと「1,」で切れて 1 と読む
+    normalized = re.sub(r"(\d),\s+(?=\d{3}(?!\d))", r"\1,", normalized)
+    normalized = re.sub(r"(\d)\.\s+(?=\d)", r"\1.", normalized)
     match = re.search(r"\d[\d,]*(?:\.\d+)?", normalized)
     if match:
         return match.group(0)
