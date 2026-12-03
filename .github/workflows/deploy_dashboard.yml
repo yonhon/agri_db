@@ -6,6 +6,7 @@ on:
     branches: ["main"]
     paths:
       - "dashboard/**"
+      - "tests/e2e/**"
       - ".github/workflows/deploy_dashboard.yml"
 
 permissions:
@@ -45,6 +46,17 @@ jobs:
               sed -i "s|\\./${base}|./${new_name}|g" "$html"
             done
           done
+
+      # 配る形（public/）を、配る前に Chrome で開いて確かめる。失敗したら配らない
+      - name: Setup Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+
+      - name: Test the built site
+        env:
+          DASHBOARD_DIR: public
+        run: node --test "tests/e2e/*.test.mjs"
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v5

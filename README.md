@@ -362,3 +362,13 @@ node --test tests/agri-mcp.test.mjs
 ### LINE への毎朝の配信
 
 この MCP サーバーを使って市況ダイジェストを LINE に配信する仕組みは、別リポジトリ [agri_line_digest](https://github.com/yonhon/agri_line_digest)（非公開）にあります。ローカルではこのリポジトリの `agri_line_digest/` に置き、`.gitignore` で対象外にしています。
+
+## 12. テストと CI
+
+| テスト | 流し方 | CI で流すとき |
+|---|---|---|
+| 取り込みの読み取り（`tests/test_parser.py`） | `python -m unittest discover -s tests -p "test_*.py"`（`SUPABASE_DB_URL` が要る） | `src/`・`tests/`・`scripts/`・`requirements.txt` を変えたとき（`test_ingest.yml`） |
+| MCP サーバー（`tests/agri-mcp.test.mjs`） | `node --test tests/agri-mcp.test.mjs` | `supabase/` かこのテストを変えたとき。通ったら配備する（`deploy_mcp.yml`） |
+| ダッシュボードの通しテスト（`tests/e2e/`） | `node --test "tests/e2e/*.test.mjs"`（Chrome と Node 22 以降が要る） | ダッシュボードを配る前。配る形（`public/`）で流し、失敗したら配らない（`deploy_dashboard.yml`） |
+
+ダッシュボードの通しテストは、本番の Supabase からデータを読みます。閲覧の記録（`usage_events`）は送らないので、利用状況の数字には入りません。

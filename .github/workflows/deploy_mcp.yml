@@ -5,13 +5,13 @@ on:
   pull_request:
     paths:
       - "supabase/**"
-      - "tests/**"
+      - "tests/agri-mcp.test.mjs"
       - ".github/workflows/deploy_mcp.yml"
   push:
     branches: ["main"]
     paths:
       - "supabase/**"
-      - "tests/**"
+      - "tests/agri-mcp.test.mjs"
       - ".github/workflows/deploy_mcp.yml"
 
 permissions:
