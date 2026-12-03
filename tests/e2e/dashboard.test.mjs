@@ -19,6 +19,8 @@ import { fileURLToPath } from "node:url";
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const SITE = resolve(ROOT, process.env.DASHBOARD_DIR || "dashboard");
 const WAIT_MS = 10000;
+// Chrome の起動を待つ上限。GitHub Actions では起動に 10 秒ほどかかることがあり、10 秒では落ちた（2026-12-03）
+const START_MS = 30000;
 // データの取得を待つ上限。本番の Supabase から 1.5 万行ほど取るので、回線が遅いと数秒かかる
 const LOAD_MS = 30000;
 const POLL_MS = 100;
@@ -62,7 +64,7 @@ function serve(dir) {
 
 async function devtoolsPort(profile) {
   const file = join(profile, "DevToolsActivePort");
-  for (let i = 0; i < WAIT_MS / POLL_MS; i += 1) {
+  for (let i = 0; i < START_MS / POLL_MS; i += 1) {
     if (existsSync(file)) {
       let port = "";
       try {
@@ -113,7 +115,7 @@ function connect(url) {
 }
 
 async function pageTarget(port) {
-  for (let i = 0; i < WAIT_MS / POLL_MS; i += 1) {
+  for (let i = 0; i < START_MS / POLL_MS; i += 1) {
     const targets = await fetch(`http://127.0.0.1:${port}/json/list`).then((r) => r.json());
     const found = targets.find((t) => t.type === "page");
     if (found) return found;
