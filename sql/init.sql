@@ -61,6 +61,22 @@ on market_rows(source_file_id);
 create index if not exists idx_market_rows_item_name
 on market_rows(item_name);
 
+-- 取り込んだ PDF そのもの。市況 PDF の公開は 1〜2 週間で終わるので、読み取りのテストと、後から読み直すために残す。
+-- 内容（sha256）ごとに 1 行。同じ URL の PDF が差し替わったときは、前の版も残る。
+-- ダッシュボードからは読まない（anon・authenticated に権限を与えず、RLS も有効にする）
+create table if not exists source_pdfs (
+  pdf_sha256 text primary key,
+  source_file_id bigint not null references source_files(id) on delete cascade,
+  pdf_bytes bytea not null,
+  saved_at timestamptz not null default now()
+);
+
+create index if not exists idx_source_pdfs_source_file_id
+on source_pdfs(source_file_id);
+
+alter table source_pdfs enable row level security;
+revoke all on table source_pdfs from anon, authenticated;
+
 drop view if exists source_files_jst;
 create or replace view source_files_jst as
 select

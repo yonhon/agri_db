@@ -475,6 +475,21 @@ def ensure_schema(conn: psycopg.Connection) -> None:
             on market_rows(item_name);
             """
         )
+        # 取り込んだ PDF そのもの（sql/init.sql の source_pdfs と同じ）。公開が 1〜2 週間で終わるので、
+        # 読み取りのテストと読み直しのために残す。ダッシュボードからは読まない
+        cur.execute(
+            """
+            create table if not exists source_pdfs (
+              pdf_sha256 text primary key,
+              source_file_id bigint not null references source_files(id) on delete cascade,
+              pdf_bytes bytea not null,
+              saved_at timestamptz not null default now()
+            );
+            """
+        )
+        cur.execute("create index if not exists idx_source_pdfs_source_file_id on source_pdfs(source_file_id);")
+        cur.execute("alter table source_pdfs enable row level security;")
+        cur.execute("revoke all on table source_pdfs from anon, authenticated;")
         cur.execute(
             """
             drop view if exists source_files_jst;
@@ -788,6 +803,19 @@ def detect_caption_change(conn: psycopg.Connection, current_signature: str) -> t
     return bool(previous and previous != current_signature), previous
 
 
+def save_source_pdf(conn: psycopg.Connection, source_file_id: int, pdf_sha256: str, pdf_bytes: bytes) -> None:
+    """PDF をまだ残していなければ残す。同じ内容（sha256）は 1 回だけ。"""
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            insert into source_pdfs (pdf_sha256, source_file_id, pdf_bytes)
+            values (%s, %s, %s)
+            on conflict (pdf_sha256) do nothing;
+            """,
+            (pdf_sha256, source_file_id, pdf_bytes),
+        )
+
+
 def upsert_source_file(
     conn: psycopg.Connection,
     sale_date: date,
@@ -907,6 +935,7 @@ def process_links(
     alerts: list[dict[str, str]] = []
     failures: list[dict[str, str]] = []
     for source_url, sale_date in links:
+        pdf_bytes: bytes | None = None
         try:
             response = session.get(source_url, timeout=60)
             response.raise_for_status()
@@ -922,6 +951,8 @@ def process_links(
                         pdf_sha256=digest,
                         pdf_size_bytes=len(pdf_bytes),
                     )
+                    # 保存を始める前に取り込んだ PDF も、公開中のうちに残す
+                    save_source_pdf(conn, int(existing["id"]), digest, pdf_bytes)
                 print(f"[SKIP] {sale_date} {source_url} unchanged_sha256={digest}")
                 continue
 
@@ -943,6 +974,7 @@ def process_links(
                     error_message=None,
                 )
                 replace_market_rows(conn, source_file_id, parsed_rows)
+                save_source_pdf(conn, source_file_id, digest, pdf_bytes)
 
             if format_alert:
                 alerts.append(
@@ -960,7 +992,7 @@ def process_links(
             print(f"[OK] {sale_date} {source_url} rows={len(parsed_rows)}")
         except Exception as exc:  # noqa: BLE001
             with conn.transaction():
-                upsert_source_file(
+                failed_id = upsert_source_file(
                     conn=conn,
                     sale_date=sale_date,
                     source_url=source_url,
@@ -972,6 +1004,9 @@ def process_links(
                     parse_status="failed",
                     error_message=str(exc)[:1000],
                 )
+                # 読み取りに失敗した PDF は、直すときのテストにいちばん要るので残す
+                if pdf_bytes:
+                    save_source_pdf(conn, failed_id, sha256_hex(pdf_bytes), pdf_bytes)
             failures.append(
                 {
                     "sale_date": str(sale_date),
