@@ -532,6 +532,8 @@
   }
 
   async function loadData() {
+    // MCP の集計も同時に取り始め、往復を1回にする（loadMcpData は失敗を自分で受け止める）
+    const mcpPromise = loadMcpData();
     const [dailyMetrics, monthlyMetrics, dailyUserPv, monthlyUserPv, errorLatest] = await Promise.all([
       fetchAllFromView("usage_daily_metrics_jst", "day_jst,pv,uu,error_count", "day_jst"),
       fetchAllFromView("usage_monthly_metrics_jst", "month_jst,pv,uu,error_count", "month_jst"),
@@ -544,7 +546,7 @@
     state.dailyUserPv = dailyUserPv.sort((a, b) => String(a.day_jst).localeCompare(String(b.day_jst)));
     state.monthlyUserPv = monthlyUserPv.sort((a, b) => String(a.month_jst).localeCompare(String(b.month_jst)));
     state.errorLatest = errorLatest.sort((a, b) => Number(b.count_7d || 0) - Number(a.count_7d || 0));
-    await loadMcpData();
+    await mcpPromise;
   }
 
   // MCP の集計は別に読み込む（ビューがまだ無くても、他の欄は表示する）
@@ -581,14 +583,6 @@
       // field_plan のログイン情報を書き換える。このページはログインを使わない（anon で読める）ので、ログイン情報を持たない
       state.client = window.supabase.createClient(config.supabaseUrl, config.supabaseAnonKey, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
       setupErrorLogging();
-      void logUsageEvent({
-        visitor_id: getVisitorId(),
-        event_type: "page_view",
-        page_path: window.location.pathname || "/",
-        metadata: {
-          referrer: document.referrer || "",
-        },
-      });
       await loadData();
       renderAll();
     } catch (error) {
@@ -601,6 +595,16 @@
         metadata: {},
       });
       setStatus(`読み込み失敗: ${error.message || String(error)}`);
+    } finally {
+      // 閲覧の記録は、データの取得と回線を取り合わないよう、読み込みを終えてから送る
+      void logUsageEvent({
+        visitor_id: getVisitorId(),
+        event_type: "page_view",
+        page_path: window.location.pathname || "/",
+        metadata: {
+          referrer: document.referrer || "",
+        },
+      });
     }
   }
 

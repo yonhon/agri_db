@@ -9,6 +9,8 @@
     <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <!-- データを取る Supabase への接続を、JS の読み込みと並行して始めておく（config.js の supabaseUrl と同じ） -->
+    <link rel="preconnect" href="https://byhthaiwbutqstrqbwwc.supabase.co" crossorigin />
     <!-- 書体（Google Fonts）の CSS は、表示と JS を止めない形で読む。ふつうの stylesheet だと、読み終えるまで
          画面も JS（データの取得）も止まる。media="print" で読み始め、届いたら全体に効かせる。それまでは端末の書体で出る（display=swap）。
          使う書体と太さだけを読む：本文は Zen Kaku Gothic New（400・500・700）、見出し（h1・h2）は Zen Maru Gothic（700）。
