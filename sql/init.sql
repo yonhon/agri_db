@@ -55,6 +55,9 @@ create table if not exists market_rows (
   unique(source_file_id, line_no)
 );
 
+-- PDF の部（野菜・果実）。2026-12-03 に足した。それより前の行は raw_text の頁の見出しから埋めた
+alter table market_rows add column if not exists section text;
+
 create index if not exists idx_market_rows_source_file_id
 on market_rows(source_file_id);
 

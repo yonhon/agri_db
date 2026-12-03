@@ -47,7 +47,7 @@ def db_rows(conn: psycopg.Connection, source_file_id: int) -> list[dict]:
     with conn.cursor() as cur:
         cur.execute(
             """
-            select line_no, item_name, quantity, high_price, avg_price, low_price, parse_confidence, raw_line
+            select line_no, section, item_name, quantity, high_price, avg_price, low_price, parse_confidence, raw_line
             from market_rows where source_file_id = %s order by line_no;
             """,
             (source_file_id,),

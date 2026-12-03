@@ -13,7 +13,7 @@ from typing import Any
 
 FIXTURE_DIR = Path(__file__).resolve().parent / "fixtures" / "parser"
 
-ROW_KEYS = ("line_no", "item_name", "quantity", "high_price", "avg_price", "low_price", "parse_confidence", "raw_line")
+ROW_KEYS = ("line_no", "section", "item_name", "quantity", "high_price", "avg_price", "low_price", "parse_confidence", "raw_line")
 
 
 def row_to_jsonable(row: dict[str, Any]) -> dict[str, Any]:

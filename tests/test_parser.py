@@ -19,7 +19,7 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tests"))
 
 from parser_fixtures import fetch_pdfs, load_fixtures, row_to_jsonable  # noqa: E402
-from src.agri_db.main import extract_market_rows_from_pdf  # noqa: E402
+from src.agri_db.main import SECTION_MARKERS, SECTION_QUALIFIED_ITEMS, extract_market_rows_from_pdf  # noqa: E402
 
 
 class ParserFixtureTest(unittest.TestCase):
@@ -71,7 +71,8 @@ ITEM_LINE = re.compile(r"^ {3}(\S+?)[　 ]+([\d,. ]+?)\s{2,}([\d, ]+?)\s{2,}([\d
 
 
 def read_item_lines_from_pdf_text(pdf_bytes: bytes) -> list[tuple[str, str, str, str, str]]:
-    """品目の行（字下げ 3 文字。産地の行は 7 文字）から、品目・数量・高値・中値・安値を読む。"""
+    """品目の行（字下げ 3 文字。産地の行は 7 文字）から、品目・数量・高値・中値・安値を読む。
+    両方の部に載る品目（SECTION_QUALIFIED_ITEMS）は、頁の見出しの部を名前に付ける。"""
     import fitz
 
     def number(s: str) -> str:
@@ -80,10 +81,14 @@ def read_item_lines_from_pdf_text(pdf_bytes: bytes) -> list[tuple[str, str, str,
     out = []
     with fitz.open(stream=pdf_bytes, filetype="pdf") as doc:
         for page in doc:
-            for line in page.get_text().splitlines():
+            text = page.get_text()
+            section = next((s for s, marker in SECTION_MARKERS.items() if marker in text.replace(" ", "")), None)
+            for line in text.splitlines():
                 m = ITEM_LINE.match(line)
                 if m:
                     name = m.group(1).replace("　", "")
+                    if name in SECTION_QUALIFIED_ITEMS:
+                        name = f"{name}（{section}）"
                     out.append((name, *(number(m.group(i)) for i in range(2, 6))))
     return out
 

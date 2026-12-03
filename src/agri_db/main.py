@@ -19,6 +19,11 @@ PDF_URL_TEMPLATE = "https://www.oki-kyoudou.jp/Shikyo/PDF/HP%E5%B8%82%E6%B3%81{y
 DATE_PATTERN = re.compile(r"(20\d{6})")
 PDF_URL_PATTERN = re.compile(r"""["']([^"'<>\\s]+\.pdf)["']""", re.IGNORECASE)
 ITEM_NAME_PATTERN = re.compile(r"[A-Za-z\u3040-\u30ff\u3400-\u9fff]")
+# PDF \u306f\u91ce\u83dc\u306e\u90e8\u3068\u679c\u5b9f\u306e\u90e8\u306b\u5206\u304b\u308c\u3001\u5404\u9801\u306e\u898b\u51fa\u3057\u306b\u300c\u91ce\u83dc\u53d6\u6271\u5408\u8a08\u300d\u300c\u679c\u5b9f\u53d6\u6271\u5408\u8a08\u300d\u304c\u3042\u308b
+SECTION_MARKERS = {"\u91ce\u83dc": "\u91ce\u83dc\u53d6\u6271\u5408\u8a08", "\u679c\u5b9f": "\u679c\u5b9f\u53d6\u6271\u5408\u8a08"}
+# \u91ce\u83dc\u3068\u679c\u5b9f\u306e\u4e21\u65b9\u306b\u540c\u3058\u540d\u524d\u3067\u8f09\u308b\u54c1\u76ee\u3002\u540d\u524d\u306b\u90e8\u3092\u4ed8\u3051\u3066\u5206\u3051\u308b\uff08\u4f8b: \u30d1\u30d1\u30a4\u30e4\uff08\u91ce\u83dc\uff09\u3001\u30d1\u30d1\u30a4\u30e4\uff08\u679c\u5b9f\uff09\uff09\u3002
+# \u4ed8\u3051\u306a\u3044\u3068\u3001\u540c\u3058\u65e5\u306b\u540c\u3058\u540d\u524d\u306e\u884c\u304c 2 \u3064\u3067\u304d\u3001\u96c6\u8a08\uff08market_daily_item_stats\uff09\u3067\u5024\u6bb5\u304c\u5e73\u5747\u3055\u308c\u3066\u3057\u307e\u3046
+SECTION_QUALIFIED_ITEMS = {"\u30d1\u30d1\u30a4\u30e4"}
 
 
 def fetch_pdf_links(session: requests.Session) -> list[tuple[str, date]]:
@@ -334,6 +339,29 @@ def canonicalize_caption(text: str) -> str:
     return t
 
 
+def detect_page_section(page_words: list[dict[str, Any]]) -> str | None:
+    for section, marker in SECTION_MARKERS.items():
+        if any(marker in w["text"] for w in page_words):
+            return section
+    return None
+
+
+def qualify_item_name(item_name: str, section: str | None) -> str:
+    if item_name not in SECTION_QUALIFIED_ITEMS:
+        return item_name
+    if section is None:
+        raise ValueError(f"{item_name} の部（野菜・果実）が頁の見出しから分からない")
+    return f"{item_name}（{section}）"
+
+
+def find_names_in_both_sections(rows: list[dict[str, Any]]) -> list[str]:
+    """野菜と果実の両方に同じ名前で載った品目（SECTION_QUALIFIED_ITEMS で分けていないもの）。"""
+    sections: dict[str, set[str]] = {}
+    for row in rows:
+        sections.setdefault(row["item_name"], set()).add(row.get("section") or "")
+    return sorted(name for name, secs in sections.items() if len(secs) > 1)
+
+
 def extract_market_rows_from_pdf(pdf_bytes: bytes) -> tuple[list[dict[str, Any]], str]:
     rows_out: list[dict[str, Any]] = []
     line_no = 0
@@ -345,6 +373,7 @@ def extract_market_rows_from_pdf(pdf_bytes: bytes) -> tuple[list[dict[str, Any]]
             if not tables:
                 continue
             page_words = get_pymupdf_page_words(pdf_bytes, page_idx)
+            section = detect_page_section(page_words)
             for table in tables:
                 extracted = table.extract() or []
                 if not extracted:
@@ -379,7 +408,8 @@ def extract_market_rows_from_pdf(pdf_bytes: bytes) -> tuple[list[dict[str, Any]]
                         {
                             "line_no": line_no,
                             "raw_line": "\t".join(normalized_row[:5]),
-                            "item_name": item_name,
+                            "item_name": qualify_item_name(item_name, section),
+                            "section": section,
                             "quantity": quantity,
                             "high_price": high_price,
                             "avg_price": avg_price,
@@ -467,6 +497,8 @@ def ensure_schema(conn: psycopg.Connection) -> None:
             );
             """
         )
+        # PDF の部（野菜・果実）。2026-12-03 に足した。それより前の行は raw_text の頁の見出しから埋めた
+        cur.execute("alter table market_rows add column if not exists section text;")
         cur.execute(
             """
             create index if not exists idx_market_rows_source_file_id
@@ -916,8 +948,8 @@ def replace_market_rows(conn: psycopg.Connection, source_file_id: int, rows: lis
                 """
                 insert into market_rows (
                   source_file_id, line_no, raw_line, item_name,
-                  quantity, high_price, avg_price, low_price, parse_confidence
-                ) values (%s, %s, %s, %s, %s, %s, %s, %s, %s);
+                  quantity, high_price, avg_price, low_price, parse_confidence, section
+                ) values (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s);
                 """,
                 (
                     source_file_id,
@@ -929,6 +961,7 @@ def replace_market_rows(conn: psycopg.Connection, source_file_id: int, rows: lis
                     row["avg_price"],
                     row["low_price"],
                     row["parse_confidence"],
+                    row.get("section"),
                 ),
             )
 
@@ -979,6 +1012,19 @@ def process_links(
                 )
                 replace_market_rows(conn, source_file_id, parsed_rows)
                 save_source_pdf(conn, source_file_id, digest, pdf_bytes)
+
+            # 野菜と果実の両方に同じ名前で載った品目があれば、行は残したうえでジョブを失敗させて知らせる
+            both = find_names_in_both_sections(parsed_rows)
+            if both:
+                failures.append(
+                    {
+                        "sale_date": str(sale_date),
+                        "source_url": source_url,
+                        "error_message": "野菜と果実の両方に同じ名前の品目がある: "
+                        + "、".join(both)
+                        + "。SECTION_QUALIFIED_ITEMS に足して、部を付けた名前に分ける",
+                    }
+                )
 
             if format_alert:
                 alerts.append(

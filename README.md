@@ -111,6 +111,7 @@ select status_code, content, error_msg, created from net._http_response order by
   - `high_price`, `avg_price`, `low_price`, `quantity`
   - `raw_line`（元行を保持）
   - `parse_confidence`（暫定的な抽出信頼度）
+  - `section`（PDF の部。野菜・果実）
 - PDF そのもの（`source_pdfs`。内容の sha256 ごとに 1 行。anon からは読めない）
   - 市況PDFの公開は 1〜2 週間で終わるので、読み取りのテストと、後から読み直すために残す（2026-11-20 以降と 2026-04-16）
 
@@ -120,6 +121,9 @@ select status_code, content, error_msg, created from net._http_response order by
 - 欠損セルを `PyMuPDF` の単語座標で補完
 - 1列目（品目名）は PyMuPDF の左列テキストから復元
 - 各列は先頭数値を採用して `quantity / high_price / avg_price / low_price` に正規化
+- 各頁の見出し（「野菜取扱合計」「果実取扱合計」）から部を読み、`section`（野菜・果実）に残す
+- 野菜と果実の両方に同じ名前で載る品目（`SECTION_QUALIFIED_ITEMS`。今はパパイヤ）は、名前に部を付けて分ける（`パパイヤ（野菜）`、`パパイヤ（果実）`）
+  - それ以外の品目が両方の部に載ったときは、行を残したうえでジョブを失敗させて知らせる。`SECTION_QUALIFIED_ITEMS` に足して分ける
 - 見出しキャプションが前回と変わった場合は `format_alert=true` と GitHub Actions warning を出力
 - `format_alert=true` が1件でも出た実行は `::error::` を出してジョブ失敗
   - GitHub の標準通知（失敗通知メール/通知設定）で検知可能
