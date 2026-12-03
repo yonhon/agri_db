@@ -372,3 +372,16 @@ node --test tests/agri-mcp.test.mjs
 | ダッシュボードの通しテスト（`tests/e2e/`） | `node --test "tests/e2e/*.test.mjs"`（Chrome と Node 22 以降が要る） | ダッシュボードを配る前。配る形（`public/`）で流し、失敗したら配らない（`deploy_dashboard.yml`） |
 
 ダッシュボードの通しテストは、本番の Supabase からデータを読みます。閲覧の記録（`usage_events`）は送らないので、利用状況の数字には入りません。
+
+### CDN のライブラリーの版を上げる
+
+ダッシュボードの 2 つの画面（`dashboard/index.html`、`dashboard/usage-admin.html`）は、supabase-js と ECharts を jsDelivr から読みます。版は `x.y.z` まで固定し、中身のハッシュ（`integrity`）を付けています。「`@2`」のような指定だと、新しい版がテストなしで利用者に届くためです。版を固定した URL は 1 年キャッシュされるので、2 回目からは読み込みもありません。
+
+版の固定と `integrity` は `tests/e2e/cdn-pins.test.mjs` が確かめます（2 つの画面で同じ版を使うことも）。
+
+上げるとき:
+
+1. 新しい版を決める（例: `https://cdn.jsdelivr.net/npm/echarts@5/package.json` の `version`）。
+2. `python scripts/cdn_sri.py <版を固定した URL>` で `integrity` を出す。
+3. 2 つの画面の `src` と `integrity` を書き換える。
+4. `node --test "tests/e2e/*.test.mjs"` を流し、画面を開いてグラフと利用状況を確かめる。

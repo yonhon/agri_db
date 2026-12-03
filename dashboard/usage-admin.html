@@ -161,8 +161,18 @@
       <p id="statusMessage" class="status">読み込み中...</p>
     </main>
 
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
+    <!-- CDN のライブラリーは版を固定し、integrity（中身のハッシュ）を付ける。「@2」のような指定だと、新しい版が
+         テストなしで利用者に届く。版を上げる手順は README の「CDN のライブラリーの版を上げる」 -->
+    <script
+      src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.min.js"
+      integrity="sha384-WNkkpSDVun++lc5olg6hk3UJoG6WIndnfdfLtjOTYBJYWqroRMUETn46wGgXAmM5"
+      crossorigin="anonymous"
+    ></script>
+    <script
+      src="https://cdn.jsdelivr.net/npm/echarts@5.6.0/dist/echarts.min.js"
+      integrity="sha384-pPi0zxBAoDu6+JXW/C68UZLvBUUtU+7zonhif43rqj7pxsGyqyqzcian2Rj37Rss"
+      crossorigin="anonymous"
+    ></script>
     <script src="./config.js"></script>
     <script src="./usage-admin.js"></script>
   </body>

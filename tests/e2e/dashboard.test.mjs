@@ -2,7 +2,7 @@
 // 本番の Supabase からデータが出るか、ページのエラーがないかを確かめる。
 // 依存を増やさないため、Node の標準の部品だけで書く（field_plan の tests/e2e/browser.mjs と同じ作り）。
 //
-// 流し方: node --test tests/e2e/
+// 流し方: node --test "tests/e2e/*.test.mjs"
 //   DASHBOARD_DIR  配るフォルダー（既定は dashboard/。公開のワークフローでは、名前にハッシュを付けた public/）
 //   CHROME_PATH    Chrome の場所（見つからないとき）
 //
