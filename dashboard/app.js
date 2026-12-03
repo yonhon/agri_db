@@ -410,14 +410,24 @@
     return map;
   }
 
-  // Supabase は1回に最大1000行しか返さないため、先頭ページで件数を受け取り、残りのページは並列に取る
-  async function fetchRows(client, applyFilter) {
+  // 取り込みの最初の取引日。全期間と古い行の件数の見積もりに使う（これより前の行があっても、続きのページで取れる）
+  const DATA_START_DATE = "2026-04-03";
+  // 暦日1日あたりの行数の見積もり。休市日を含めた実績は約62行で、見積もりが足りないと往復が1回増えるので多めにとる
+  const ROWS_PER_CALENDAR_DAY = 70;
+
+  function estimateRows(fromYmd, toYmd) {
+    const days = (parseISODate(toYmd) - parseISODate(fromYmd)) / 86400000 + 1;
+    return Math.max(0, days) * ROWS_PER_CALENDAR_DAY;
+  }
+
+  // Supabase は1回に最大1000行しか返さない。件数を先に問い合わせると往復が1回増えるので、
+  // 見積もった行数ぶんのページを並列に取り、最後のページが埋まっていれば続きのページを取る。
+  // 行より先のページは空の配列が返る。
+  async function fetchRows(client, applyFilter, estimatedRows) {
     const pageSize = 1000;
     const fetchPage = async (from) => {
-      const { data, error, count } = await applyFilter(
-        client
-          .from("market_daily_item_stats")
-          .select("sale_date,item_name,quantity,avg_price,high_price,low_price", from === 0 ? { count: "exact" } : {})
+      const { data, error } = await applyFilter(
+        client.from("market_daily_item_stats").select("sale_date,item_name,quantity,avg_price,high_price,low_price")
       )
         .order("sale_date", { ascending: true })
         .order("item_name", { ascending: true })
@@ -425,21 +435,20 @@
       if (error) {
         throw error;
       }
-      return { data: data || [], count };
+      return data || [];
     };
 
-    const first = await fetchPage(0);
-    if (first.count == null) {
-      throw new Error("データの件数を取得できませんでした。");
-    }
-    const offsets = [];
-    for (let from = pageSize; from < first.count; from += pageSize) {
-      offsets.push(from);
-    }
-    const rest = await Promise.all(offsets.map((from) => fetchPage(from)));
+    const pages = [];
+    let batchSize = Math.max(1, Math.ceil(estimatedRows / pageSize));
+    do {
+      const start = pages.length * pageSize;
+      const offsets = Array.from({ length: batchSize }, (_, i) => start + i * pageSize);
+      pages.push(...(await Promise.all(offsets.map((from) => fetchPage(from)))));
+      batchSize = 2;
+    } while (pages[pages.length - 1].length === pageSize);
 
-    return [first, ...rest].flatMap((page) =>
-      page.data.map((r) => ({
+    return pages.flatMap((page) =>
+      page.map((r) => ({
         sale_date: r.sale_date,
         item_name: r.item_name,
         quantity: asNumber(r.quantity),
@@ -467,30 +476,33 @@
     state.seriesByItem = buildSeriesByItem(rows);
   }
 
-  // 直近の期間を先に描画し、それより古い行は並行して取得して、届いたら全体を描き直す。
-  // 全期間を表示するときは、最初から全行を待つ。
-  async function loadRows(client) {
+  // 直近の期間を先に取って描画し、それより古い行はその後に取得して、届いたら全体を描き直す。
+  // 古い行を同時に取ると、直近の行の取得と回線を取り合って最初の描画が遅れる。
+  // 全期間を表示するときは、最初から全行を待つ。onFirstRender は最初の描画の後に呼ぶ。
+  async function loadRows(client, onFirstRender) {
+    const today = todayJst();
     if (!(state.periodDays > 0)) {
-      applyRows(await fetchRows(client, (q) => q));
+      applyRows(await fetchRows(client, (q) => q, estimateRows(DATA_START_DATE, today)));
       return;
     }
     const lookback = lookbackDays(state.periodDays);
     // 最新日は前日や休市前の日になるため、7日の余裕をみて今日からさかのぼる
-    const cutoff = shiftYmd(todayJst(), -(lookback + 7));
-    const recentPromise = fetchRows(client, (q) => q.gte("sale_date", cutoff));
-    const olderPromise = fetchRows(client, (q) => q.lt("sale_date", cutoff));
-    // 直近の取得が先に失敗したとき、古い行の失敗が未処理のまま残らないようにする
-    olderPromise.catch(() => {});
+    const cutoff = shiftYmd(today, -(lookback + 7));
+    const recent = await fetchRows(client, (q) => q.gte("sale_date", cutoff), estimateRows(cutoff, today));
+    const fetchOlder = () =>
+      fetchRows(client, (q) => q.lt("sale_date", cutoff), estimateRows(DATA_START_DATE, shiftYmd(cutoff, -1)));
 
-    const recent = await recentPromise;
     // 取り込みが止まって最新日が古いと、直近の行だけでは表示期間を満たさないので、先に描かない
-    if (recent.length && shiftYmd(getLatestDate(recent), -lookback) >= cutoff) {
-      applyRows(recent);
-      state.loadingOlder = true;
-      renderAll();
+    if (!(recent.length && shiftYmd(getLatestDate(recent), -lookback) >= cutoff)) {
+      applyRows((await fetchOlder()).concat(recent));
+      return;
     }
+    applyRows(recent);
+    state.loadingOlder = true;
+    renderAll();
+    onFirstRender();
     try {
-      applyRows((await olderPromise).concat(recent));
+      applyRows((await fetchOlder()).concat(recent));
     } finally {
       state.loadingOlder = false;
     }
@@ -2166,11 +2178,14 @@
     void renderRecentUpdates();
     setStatus("Supabaseからデータを取得中...");
 
-    try {
-      const client = window.supabase.createClient(config.supabaseUrl, config.supabaseAnonKey);
-      state.analyticsClient = client;
-      setupErrorLogging(client);
-      void logUsageEvent(client, {
+    // 閲覧の記録はデータの取得と回線を取り合わないよう、最初の描画の後か、読み込みを終えたときに1回だけ送る
+    let pageViewLogged = false;
+    const logPageView = () => {
+      if (pageViewLogged || !state.analyticsClient) {
+        return;
+      }
+      pageViewLogged = true;
+      void logUsageEvent(state.analyticsClient, {
         visitor_id: getVisitorId(),
         event_type: "page_view",
         page_path: window.location.pathname || "/",
@@ -2178,7 +2193,13 @@
           referrer: document.referrer || "",
         },
       });
-      await loadRows(client);
+    };
+
+    try {
+      const client = window.supabase.createClient(config.supabaseUrl, config.supabaseAnonKey);
+      state.analyticsClient = client;
+      setupErrorLogging(client);
+      await loadRows(client, logPageView);
       if (!state.rows.length) {
         setStatus("表示できるデータがありません。");
         return;
@@ -2196,6 +2217,8 @@
         });
       }
       setStatus(`読み込み失敗: ${error.message || String(error)}`);
+    } finally {
+      logPageView();
     }
   }
 
