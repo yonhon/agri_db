@@ -402,3 +402,18 @@ node --test tests/agri-mcp.test.mjs
 git add <直したファイル>
 npx -y jev-lint@0.10.0 commits --staged
 ```
+
+## 13. リリース
+
+公開は main に push するたびに行われます。リリース（GitHub の Releases）は、利用者に見える変更（ダッシュボード、MCP、データ）がまとまったときに出す、版ごとのまとめです。画面に 7 日間出す短い知らせ（`dashboard/updates.json`）は、これまでどおり変更のつど書きます。
+
+版の付け方（0.x のまま）:
+
+- 機能を足したとき、品目名などデータの意味が変わったときは、2 番目の数を上げる（0.6.0 → 0.7.0）
+- 修正だけのときは、3 番目の数を上げる（0.6.0 → 0.6.1）
+
+手順:
+
+1. `supabase/functions/agri-mcp/mcp.js` の `SERVER_INFO.version` を新しい版にし、テストを流してコミットする（MCP の接続先に見える番号。push で配備される）
+2. 前の版からのコミットを読み、ノートを書く。見出しは「追加」「変更」「修正」「改善」「運用・設定」「ドキュメント」「互換性」から使うものを選ぶ。名前や数字が変わるときは「互換性」に書く。圃場の情報や private のことは書かない
+3. main のそのコミットに付けて作る: `gh release create v0.6.0 --target main --title v0.6.0 --notes-file <ノート>`

@@ -4,6 +4,7 @@
 - コードを直したら、コミットしないときも、終える前に必ず `node --test "tests/*.test.mjs"` と通しテスト `node --test "tests/e2e/*.test.mjs"` を流す。`src/`・`scripts/`・`tests/` の Python を直したら `python -m unittest discover -s tests -p "test_*.py"` も流す（読み取りのテストは `SUPABASE_DB_URL` が要る）。
 - コミットの前に、変更を `git add` してから `npx -y jev-lint@0.10.0 commits --staged` で、変更を `AGENTS.md` に照らす（環境変数 `TYPESAFE_API_KEY` が要る）。指摘が出たら確かめ、当たっていれば直す。
 - 本番の DB の行を直すときは、直す行を控え、試しに流してから、1 つのトランザクションで直す。何をなぜ直したかを本人に伝える。DB は field_plan と共有で、`field` スキーマは field_plan のもの。
+- 利用者に見える変更（ダッシュボード、MCP、データ）がまとまったら、区切りでリリースを出すかを本人に尋ねる。出すと決めたら、README の「13. リリース」の手順で、ノートの下書きを見せてから作る。確かめを受けずに作らない。
 - 起動の計測などのブラウザーのログ（HAR、net-export）は `log/` に置き、コミットしない（アカウントのトークンと閲覧者 ID を含む）。
 
 ## 品質に響く依頼と提案
