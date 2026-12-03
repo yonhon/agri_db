@@ -1,0 +1,92 @@
+# データの古さと、Supabase からの取り込みの起動を、毎日確かめる。おかしければ Issue を開き、直れば閉じる
+# （shared_db_backup の monitor.yml と同じ作り）。Issue が開くと、GitHub からメールが届く。
+#   1. データの古さ: scripts/check_freshness.py。ふだんの取引日が 3 日以上欠けたら
+#   2. Supabase からの起動: 取り込み（daily_ingest.yml）が、24 時間、workflow_dispatch で 1 度も動いていなければ。
+#      トークンの期限切れなどで止まっても、GitHub の定時起動（保険）でデータは入り続けるので、1 では気づけない
+#      （直し方は README の「6-1. Supabase から定期起動する」）
+name: Data freshness check
+
+on:
+  workflow_dispatch:
+  schedule:
+    # JST 18:17。取り込み（JST 12:17、予備 14:47）の後
+    - cron: "17 9 * * *"
+
+permissions:
+  contents: read
+  issues: write
+  actions: read
+
+concurrency:
+  group: freshness
+  cancel-in-progress: false
+
+env:
+  STALE_TITLE: "データの更新が止まっている"
+  DISPATCH_TITLE: "Supabase からの取り込みの起動が止まっている"
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install "psycopg[binary]"
+
+      - name: Check the latest trading day
+        id: stale
+        continue-on-error: true
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: python scripts/check_freshness.py
+
+      - name: Check the dispatch from Supabase
+        id: dispatch
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          since=$(date -u -d '24 hours ago' +%Y-%m-%dT%H:%M:%SZ)
+          runs=$(gh run list --workflow daily_ingest.yml --event workflow_dispatch --created ">=$since" --limit 20 --json databaseId --jq length)
+          echo "workflow_dispatch の取り込み（$since 以降）: $runs 回"
+          [ "$runs" -gt 0 ]
+
+      - name: Open or close the issues
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STALE: ${{ steps.stale.outcome }}
+          DISPATCH: ${{ steps.dispatch.outcome }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          find_issue() {
+            gh issue list --state open --limit 100 --json number,title --jq ".[] | select(.title == \"$1\") | .number" | head -n 1
+          }
+          sync_issue() {
+            title="$1"; outcome="$2"; body="$3"; fixed="$4"
+            number=$(find_issue "$title")
+            if [ "$outcome" = "failure" ] && [ -z "$number" ]; then
+              gh issue create --title "$title" --body "$body"
+            elif [ "$outcome" = "success" ] && [ -n "$number" ]; then
+              gh issue close "$number" --comment "$fixed"
+            fi
+          }
+          sync_issue "$STALE_TITLE" "$STALE" \
+            "ふだんの取引日（月・火・木・金・土）が 3 日以上、ダッシュボードのデータに入っていません。確かめのログ: $RUN_URL
+          取り込み（Daily Shikyo Ingest）の実行を見て、動いていなければ手で動かします。動いて成功しているなら、市場のサイトが更新されているかを見ます。年末年始などの休みなら、取引が始まれば自動で閉じます。" \
+            "データが新しくなりました。"
+          sync_issue "$DISPATCH_TITLE" "$DISPATCH" \
+            "24 時間、Supabase からの取り込みの起動（workflow_dispatch）がありません。データは GitHub の定時起動（保険）で入りますが、数時間遅れることがあります。確かめのログ: $RUN_URL
+          README の「6-1. Supabase から定期起動する」の「確認」の SQL で応答を見ます。401 ならトークンの期限切れなので、新しいトークンを発行して Vault の値を入れ替えます。" \
+            "Supabase からの起動が戻りました。"
+
+      - name: Fail when something is wrong
+        if: steps.stale.outcome == 'failure' || steps.dispatch.outcome == 'failure'
+        run: exit 1

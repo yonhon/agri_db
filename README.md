@@ -99,6 +99,13 @@ select status_code, content, error_msg, created from net._http_response order by
 - トークンは Vault にだけ置く。リポジトリや SQL のファイルには書かない
 - `pg_cron` の時刻は UTC（`sql/schedule_ingest.sql` の `17 3 * * *` が JST 12:17）
 
+### 6-2. データの古さを確かめる
+
+`.github/workflows/freshness.yml` が毎日 JST 18:17 に 2 つを確かめ、おかしければ Issue を開きます（Issue が開くと GitHub からメールが届きます）。直れば、次の確かめで Issue を自動で閉じます。
+
+- **データの古さ**（Issue「データの更新が止まっている」）: いちばん新しい取引日より後の、ふだんの取引日（月・火・木・金・土）が 3 日以上欠けたとき（`scripts/check_freshness.py`）。取り込みの失敗はワークフローの失敗として知らされますが、取り込みが動いていないときや、市場のサイトが更新されないときは、それでは気づけないためです。年末年始の休みでは開きますが、取引が始まれば閉じます。
+- **Supabase からの起動**（Issue「Supabase からの取り込みの起動が止まっている」）: 24 時間、取り込みが `workflow_dispatch` で 1 度も動いていないとき。トークンの期限切れなどで止まっても、GitHub の定時起動（保険）でデータは入り続けるので、データの古さでは気づけないためです。手で動かした取り込みも数えるので、その日は止まっていても開きません。直し方は「6-1」の「注意」。
+
 ## 7. 現在の保存内容
 
 - PDFメタ情報（URL、日付、サイズ、ハッシュ）
@@ -369,6 +376,7 @@ node --test tests/agri-mcp.test.mjs
 |---|---|---|
 | 取り込みの読み取り（`tests/test_parser.py`） | `python -m unittest discover -s tests -p "test_*.py"`（`SUPABASE_DB_URL` が要る） | `src/`・`tests/`・`scripts/`・`requirements.txt` を変えたとき（`test_ingest.yml`） |
 | MCP サーバー（`tests/agri-mcp.test.mjs`） | `node --test tests/agri-mcp.test.mjs` | `supabase/` かこのテストを変えたとき。通ったら配備する（`deploy_mcp.yml`） |
+| データの古さの数え方（`tests/test_freshness.py`） | `python -m unittest tests.test_freshness` | 取り込みの読み取りと一緒に流す（`test_ingest.yml`） |
 | ダッシュボードの通しテスト（`tests/e2e/`） | `node --test "tests/e2e/*.test.mjs"`（Chrome と Node 22 以降が要る） | ダッシュボードを配る前。配る形（`public/`）で流し、失敗したら配らない（`deploy_dashboard.yml`） |
 
 ダッシュボードの通しテストは、本番の Supabase からデータを読みます。閲覧の記録（`usage_events`）は送らないので、利用状況の数字には入りません。
