@@ -9,9 +9,15 @@
     <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <!-- 書体（Google Fonts）の CSS は、表示と JS を止めない形で読む。ふつうの stylesheet だと、読み終えるまで
+         画面も JS（データの取得）も止まる。media="print" で読み始め、届いたら全体に効かせる。それまでは端末の書体で出る（display=swap）。
+         使う書体と太さだけを読む：本文は Zen Kaku Gothic New（400・500・700）、見出し（h1・h2）は Zen Maru Gothic（700）。
+         グラフ（ECharts）は端末の書体で描くので、ここの書体は使わない -->
     <link
-      href="https://fonts.googleapis.com/css2?family=M+PLUS+1p:wght@400;500;700&family=Zen+Kaku+Gothic+New:wght@400;500;700&family=Zen+Maru+Gothic:wght@500;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700&family=Zen+Maru+Gothic:wght@700&display=swap"
       rel="stylesheet"
+      media="print"
+      onload="this.media='all'"
     />
     <link rel="stylesheet" href="./styles.css" />
     <link rel="stylesheet" href="./usage-admin.css" />
