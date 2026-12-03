@@ -576,7 +576,10 @@
     setStatus("利用ログを読み込み中...");
 
     try {
-      state.client = window.supabase.createClient(config.supabaseUrl, config.supabaseAnonKey);
+      // 同じドメイン（yonhon.github.io）の field_plan と、Supabase のログイン情報の保存場所（localStorage）が同じになる。
+      // そのままだと field_plan のログイン情報を読み、期限切れならトークンの更新を待ってからデータを取る（携帯で約 0.7 秒）うえ、
+      // field_plan のログイン情報を書き換える。このページはログインを使わない（anon で読める）ので、ログイン情報を持たない
+      state.client = window.supabase.createClient(config.supabaseUrl, config.supabaseAnonKey, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
       setupErrorLogging();
       void logUsageEvent({
         visitor_id: getVisitorId(),
