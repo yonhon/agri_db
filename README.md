@@ -393,3 +393,12 @@ node --test tests/agri-mcp.test.mjs
 2. `python scripts/cdn_sri.py <版を固定した URL>` で `integrity` を出す。
 3. 2 つの画面の `src` と `integrity` を書き換える。
 4. `node --test "tests/e2e/*.test.mjs"` を流し、画面を開いてグラフと利用状況を確かめる。
+
+### jev-lint（変更を実装のきまりに照らす）
+
+コミットの前に、変更が `AGENTS.md`（実装のきまり。英語）に合っているかを、jev-lint で確かめます（field_plan と同じ。設定は `.jev-lint.yaml`）。TypeSafe の API キー（環境変数 `TYPESAFE_API_KEY`）が要り、1 回 0.001 USD ほどかかります。
+
+```bash
+git add <直したファイル>
+npx -y jev-lint@0.10.0 commits --staged
+```
