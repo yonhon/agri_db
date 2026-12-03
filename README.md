@@ -310,7 +310,7 @@ grant select on table market_daily_item_stats to anon, authenticated;
 `supabase/functions/agri-mcp/` に、市況データを Claude から使うための MCP（Model Context Protocol）サーバーがあります。Supabase Edge Function として動き、claude.ai の「カスタムコネクタ」に登録すると、会話の中で Claude がデータを取得して答えます。
 
 - 読み取り専用（anon キーで `market_daily_item_stats` ビューを読むだけ）。ログイン不要
-- 計算はダッシュボードと同じ（KPI・前週比・相図）。`analytics.js` を変更するときは `dashboard/app.js` も合わせる
+- 計算はダッシュボードと同じもの（KPI・前週比・相図）。計算は `dashboard/analytics.js` にだけ書き、サーバーへは `scripts/sync-mcp-lib.mjs` が写しを `supabase/functions/agri-mcp/lib/` に作る（git には入れない）。写すのは、テスト（`tests/agri-mcp.test.mjs`）と配備のワークフローが自動で行う。手元から配備するときだけ、先に `node scripts/sync-mcp-lib.mjs` を流す
 - 取得したデータは10分間キャッシュする
 - 接続と呼び出しは利用状況ログ（`usage_events`）に記録し、`usage-admin.html` の「MCP利用状況」で確認できる（「10. 利用状況ログ」参照）。記録は応答を返した後に行い、失敗しても応答には影響しない
 

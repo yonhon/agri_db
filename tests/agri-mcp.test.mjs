@@ -1,9 +1,13 @@
 // MCP サーバー（supabase/functions/agri-mcp）のテスト。実行: node --test tests/
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { syncMcpLib } from "../scripts/sync-mcp-lib.mjs";
 import { createDataSource } from "../supabase/functions/agri-mcp/data.js";
-import { createMcpHandler } from "../supabase/functions/agri-mcp/mcp.js";
-import { computePhase, periodRange, rollingSeries } from "../supabase/functions/agri-mcp/analytics.js";
+import { computePhase, periodRange, rollingSeries } from "../dashboard/analytics.js";
+
+// サーバーのコードは lib/ の写し（dashboard/analytics.js）を読み込む。写しは git に入れないので、読み込む前にここで写す
+syncMcpLib();
+const { createMcpHandler } = await import("../supabase/functions/agri-mcp/mcp.js");
 
 function makeRows(days = 120) {
   const rows = [];

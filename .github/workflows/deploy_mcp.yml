@@ -1,16 +1,23 @@
 name: MCP Server (Supabase Edge Function)
 
+# 計算（dashboard/analytics.js）の写し（supabase/functions/agri-mcp/lib/）は git に入れていないので、
+# 配備の前に scripts/sync-mcp-lib.mjs で写す。写すファイルを足したら、下の paths と SHARED の両方を直す。
+
 on:
   workflow_dispatch:
   pull_request:
     paths:
+      - "dashboard/analytics.js"
       - "supabase/**"
+      - "scripts/sync-mcp-lib.mjs"
       - "tests/agri-mcp.test.mjs"
       - ".github/workflows/deploy_mcp.yml"
   push:
     branches: ["main"]
     paths:
+      - "dashboard/analytics.js"
       - "supabase/**"
+      - "scripts/sync-mcp-lib.mjs"
       - "tests/agri-mcp.test.mjs"
       - ".github/workflows/deploy_mcp.yml"
 
@@ -56,6 +63,14 @@ jobs:
             echo "::error::リポジトリのシークレット SUPABASE_ACCESS_TOKEN が未設定です（README の「11. Claude から市況データを使う（MCPサーバー）」を参照）"
             exit 1
           fi
+
+      - name: Setup Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+
+      - name: Copy the dashboard calculations into lib/
+        run: node scripts/sync-mcp-lib.mjs
 
       # 版は固定する（field_plan と同じ）。latest だと、CLI の変更で配備がいきなり止まる（2026-12-03 に 3.0 で起きた）
       - name: Setup Supabase CLI

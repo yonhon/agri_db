@@ -1,5 +1,6 @@
-// ダッシュボード（dashboard/app.js）と同じ計算を、MCP サーバー用に切り出したもの。
-// 数値がダッシュボードと一致するよう、計算手順を変えるときは両方を合わせて変更する。
+// ダッシュボード（dashboard/app.js）と MCP サーバー（supabase/functions/agri-mcp/）が使う計算。
+// 計算はここにだけ書く。MCP サーバーへは、テストと配備の前に scripts/sync-mcp-lib.mjs が写す
+// （2026-12-03 まで 2 か所に同じ計算を書いていた）。ここで画面や DOM に触れない。
 // avg_price は市況PDFの「中値」列（販売価格中値）。
 
 export function parseISODate(value) {
@@ -126,6 +127,11 @@ export function computeWeekly(seriesByItem, latest) {
 }
 
 // ---- 相図: 「7日 → 3日」の二段の移動平均 ----
+
+// 1段目: 暦の7日間（その日を含む過去7日）の、1取引日あたりの入荷量と、入荷量加重平均の中値。
+// 暦の7日間には各曜日が1回ずつ入るので、曜日による偏りが消える。
+// 入荷量を合計ではなく取引日数で割るのは、祝日などで7日間の取引日数が変わっても揺れないようにするため。
+// 取引日が少ない日は null（線を途切れさせる）。
 function rolling7(byDate, d, minDays) {
   const rows = [];
   for (let k = 6; k >= 0; k -= 1) {
@@ -141,6 +147,8 @@ function rolling7(byDate, d, minDays) {
   return { q: total / rows.length, p: weightedPrice(rows), total };
 }
 
+// 2段目: 1段目の値をさらに過去3日間で平均する（重みは9日間で 1・2・3・3・3・3・3・2・1 になる）。
+// 突出した入荷の日が窓に出入りするときの跳ねを抑える。中値は7日間の入荷量合計で重み付けする。
 export function rollingSeries(series, fromYmd, toYmd, minDays = 3) {
   const byDate = new Map((series || []).map((r) => [r.sale_date, r]));
   const first = new Map();
@@ -164,25 +172,38 @@ export function rollingSeries(series, fromYmd, toYmd, minDays = 3) {
   return out;
 }
 
-// 頑健なZスコア（中央値・MAD）。center を渡すとその値を中心にする。ダッシュボードと同じ下限付き。
-export function makeZScaler(values, center) {
+// 正規化。mode が "ratio" なら中央値との比、"z" なら頑健なZスコア（(値 − 中央値) ÷ (1.4826 × MAD)）。
+// center を渡すとその値を中心にする。
+export function makeScaler(values, mode, center) {
   const med = center == null ? median(values) : center;
+  if (mode === "ratio") {
+    return (v) => v / med;
+  }
   const mad = median(values.map((v) => Math.abs(v - med)));
+  // 値がほとんど動かない期間が長いと MAD が 0 に近づき、Zスコアが極端に大きくなるため下限を設ける
+  // （水準は中央値の2%、0 を中心にする変化率は1ポイント）
   const floor = center === 0 ? 0.01 : Math.abs(med) * 0.02;
   const scale = Math.max(mad * 1.4826, floor) || 1;
   return (v) => (v - med) / scale;
+}
+
+export function makeZScaler(values, center) {
+  return makeScaler(values, "z", center);
 }
 
 export function periodRange(latest, earliest, periodDays) {
   return { start: periodDays > 0 ? shiftYmd(latest, -(periodDays - 1)) : earliest, end: latest };
 }
 
-// 相図の点。key は "p"（販売価格中値）または "q"（入荷量・1取引日平均）。
-// 縦軸の前週比（7日前からの変化）と同じ時点にそろえるため、水準は t−4 と t−3 の平均を使う。
-export function computePhase(series, range, key, minDays = 3) {
+// 相図の軌跡。表示期間の日ごとに 1 つ（計算できない日は null。グラフでは線を途切れさせる）。
+// key は "p"（販売価格中値）または "q"（入荷量・1取引日平均）。
+// 縦軸の前週比（7日前からの変化）は区間 [t−7, t] の真ん中（t−3.5日）の速さを表すため、
+// 横軸の水準も同じ時刻（t−4日と t−3日の平均）にそろえる。
+// 最新日の水準を使うと時刻が3.5日ずれ、偶然の揺れで点が斜めに流れる。
+export function phaseTrack(series, range, key, minDays = 3) {
+  // 7日前との比較のため、表示期間の7日前から計算する
   const rolled = rollingSeries(series, shiftYmd(range.start, -7), range.end, minDays);
-  const inPeriod = rolled.slice(7);
-  const raw = inPeriod.map((r, i) => {
+  return rolled.slice(7).map((r, i) => {
     const prev = rolled[i];
     const midA = rolled[i + 3];
     const midB = rolled[i + 4];
@@ -192,10 +213,16 @@ export function computePhase(series, range, key, minDays = 3) {
     return {
       date: r.date,
       level: (midA[key] + midB[key]) / 2,
+      p: (midA.p + midB.p) / 2,
+      q: (midA.q + midB.q) / 2,
       change: r[key] / prev[key] - 1,
     };
   });
-  const valid = raw.filter(Boolean);
+}
+
+// 相図の点（計算できた日だけ）。2 点に満たなければ null。
+export function computePhase(series, range, key, minDays = 3) {
+  const valid = phaseTrack(series, range, key, minDays).filter(Boolean);
   if (valid.length < 2) {
     return null;
   }
@@ -269,7 +296,9 @@ export function weeklyLabel(quantityChangePct, priceChangePct) {
   return "出回り増・値下がり";
 }
 
-// 品目名の読み（漢字表記のみ）。ダッシュボード（dashboard/app.js）の KANJI_READINGS と同じ内容。
+// 品目の並び替え・検索用の読み（漢字表記のみ）。長い語から順に置換するため、
+// 「島バナナ」のような複合名は「島」+「バナナ」として読める。
+// ここにない漢字を含む品目は候補リストの末尾に並ぶので、見つけたら追記する。
 export const KANJI_READINGS = {
   大根: "だいこん", 人参: "にんじん", 白菜: "はくさい", 玉葱: "たまねぎ", 玉: "たま", 葱: "ねぎ",
   胡瓜: "きゅうり", 茄子: "なす", 南瓜: "かぼちゃ", 冬瓜: "とうがん", 牛蒡: "ごぼう", 生姜: "しょうが",

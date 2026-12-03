@@ -1,3 +1,20 @@
+// 計算は analytics.js（MCP サーバーと同じもの）。ここには画面の組み立てだけを書く
+import {
+  parseISODate,
+  shiftYmd,
+  median,
+  buildSeriesByItem,
+  computeDeviations,
+  computeWeekly,
+  makeScaler,
+  periodRange,
+  phaseTrack,
+  actualTime,
+  itemReading,
+  normalizeName,
+  nameKeys,
+} from "./analytics.js";
+
 (function () {
   const config = window.DASHBOARD_CONFIG || {};
   const statusEl = document.getElementById("statusMessage");
@@ -193,10 +210,6 @@
   function asNumber(value) {
     const n = Number(value);
     return Number.isFinite(n) ? n : null;
-  }
-
-  function parseISODate(value) {
-    return new Date(`${value}T00:00:00Z`);
   }
 
   function formatYmd(value) {
@@ -396,20 +409,6 @@
     return rows.filter((row) => parseISODate(row.sale_date) >= cutoff);
   }
 
-  function buildSeriesByItem(rows) {
-    const map = new Map();
-    rows.forEach((row) => {
-      if (!map.has(row.item_name)) {
-        map.set(row.item_name, []);
-      }
-      map.get(row.item_name).push(row);
-    });
-    map.forEach((series) => {
-      series.sort((a, b) => a.sale_date.localeCompare(b.sale_date));
-    });
-    return map;
-  }
-
   // 取り込みの最初の取引日。全期間と古い行の件数の見積もりに使う（これより前の行があっても、続きのページで取れる）
   const DATA_START_DATE = "2026-04-03";
   // 暦日1日あたりの行数の見積もり。休市日を含めた実績は約62行で、見積もりが足りないと往復が1回増えるので多めにとる
@@ -515,39 +514,11 @@
     return latestRows.map((r) => r.item_name);
   }
 
-  // 品目の並び替え・検索用の読み（漢字表記のみ）。長い語から順に置換するため、
-  // 「島バナナ」のような複合名は「島」+「バナナ」として読める。
-  // ここにない漢字を含む品目は候補リストの末尾に並ぶので、見つけたら追記する。
-  const KANJI_READINGS = {
-    大根: "だいこん", 人参: "にんじん", 白菜: "はくさい", 玉葱: "たまねぎ", 玉: "たま", 葱: "ねぎ",
-    胡瓜: "きゅうり", 茄子: "なす", 南瓜: "かぼちゃ", 冬瓜: "とうがん", 牛蒡: "ごぼう", 生姜: "しょうが",
-    大蒜: "にんにく", 里芋: "さといも", 田芋: "たいも", 紅芋: "べにいも", 甘藷: "かんしょ",
-    馬鈴薯: "ばれいしょ", 薩摩芋: "さつまいも", 山芋: "やまいも", 長芋: "ながいも", 芋: "いも",
-    青梗菜: "ちんげんさい", 小松菜: "こまつな", 水菜: "みずな", 春菊: "しゅんぎく", 法蓮草: "ほうれんそう",
-    菠薐草: "ほうれんそう", 草: "そう", 分葱: "わけぎ", 韮: "にら", 蓮根: "れんこん", 筍: "たけのこ",
-    枝豆: "えだまめ", 豆: "まめ", 隠元: "いんげん", 蕪: "かぶ", 大葉: "おおば", 紫蘇: "しそ",
-    三つ葉: "みつば", 芹: "せり", 芥子菜: "からしな", 菜: "な", 長命草: "ちょうめいそう",
-    唐辛子: "とうがらし", 落花生: "らっかせい", 西瓜: "すいか", 蜜柑: "みかん", 林檎: "りんご",
-    梨: "なし", 苺: "いちご", 桃: "もも", 柿: "かき", 葡萄: "ぶどう", 甘夏: "あまなつ", 檸檬: "れもん",
-    新興: "しんこう", 豊水: "ほうすい", 巨峰: "きょほう", 温州: "うんしゅう", 豆苗: "とうみょう",
-    山菜: "さんさい", 山東菜: "さんとうさい", 軟皮: "なんぴ", 果実: "かじつ", 柑橘: "かんきつ",
-    香辛: "こうしん", 根菜: "こんさい", 土物: "つちもの", 物: "もの", 野菜: "やさい",
-    葉茎菜: "ようけいさい", 類: "るい", その他: "そのた",
-    島: "しま", 紅: "べに", 赤: "あか", 青: "あお", 白: "しろ", 黄: "き", 黒: "くろ", 紫: "むらさき",
-    新: "しん", 小: "こ", 大: "おお", 長: "なが", 丸: "まる", 花: "はな", 実: "み", 葉: "は", 生: "なま",
-  };
-  const KANJI_READING_KEYS = Object.keys(KANJI_READINGS).sort((a, b) => b.length - a.length);
+  // 品目の読み（itemReading）は analytics.js。読みの分からない漢字を含む品目は候補リストの末尾に並ぶので、
+  // 見つけたら analytics.js の KANJI_READINGS に追記する。
   const KANJI_PATTERN = /[\u3400-\u9fff]/;
   const OTHER_PREFIX = "その他";
   const jaCollator = new Intl.Collator("ja");
-
-  function itemReading(name) {
-    let reading = String(name).normalize("NFKC");
-    KANJI_READING_KEYS.forEach((kanji) => {
-      reading = reading.split(kanji).join(KANJI_READINGS[kanji]);
-    });
-    return reading;
-  }
 
   // あいうえお順。「その他◯◯」は通常品目の後ろにまとめ、「その他」を除いた読みで並べる。
   // 読みの分からない漢字を含む品目は各グループの末尾。
@@ -566,14 +537,6 @@
           jaCollator.compare(a.name, b.name)
       )
       .map((x) => x.name);
-  }
-
-  function toKatakana(value) {
-    return value.replace(/[\u3041-\u3096]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) + 0x60));
-  }
-
-  function normalizeForSearch(value) {
-    return toKatakana(String(value).normalize("NFKC").toLowerCase()).replace(/\s+/g, "");
   }
 
   function trendColor(index) {
@@ -625,7 +588,7 @@
     clearChildren(trendOptionsEl);
     orderedItems.forEach((item) => {
       const li = document.createElement("li");
-      li.dataset.search = `${normalizeForSearch(item)}|${normalizeForSearch(itemReading(item))}`;
+      li.dataset.search = nameKeys(item).join("|");
       const label = document.createElement("label");
       label.className = "item-option";
       const cb = document.createElement("input");
@@ -643,7 +606,7 @@
   }
 
   function applyTrendSearch() {
-    const query = normalizeForSearch(trendSearchEl.value);
+    const query = normalizeName(trendSearchEl.value);
     let visible = 0;
     Array.from(trendOptionsEl.children).forEach((li) => {
       const match = !query || li.dataset.search.includes(query);
@@ -706,16 +669,6 @@
     saveSelectorPrefs();
   }
 
-  function shiftYmd(ymd, days) {
-    const d = parseISODate(ymd);
-    d.setUTCDate(d.getUTCDate() + days);
-    return d.toISOString().slice(0, 10);
-  }
-
-  function isPositive(value) {
-    return Number.isFinite(value) && value > 0;
-  }
-
   // 本日の販売価格中値を、同じ品目の過去N日（本日を含まない）の中値の中央値と比べる。
   // 表示期間の切り替えとは連動せず、常に全データの最新日を基準にする。
   function renderKpiCards() {
@@ -729,40 +682,18 @@
     const baseDays = Number(config.kpiBaselineDays) || 14;
     const minBaseDays = Number(config.kpiMinBaselineDays) || 7;
     document.getElementById("kpiBaseDays").textContent = String(baseDays);
-    const baseStart = shiftYmd(latestDate, -baseDays);
-    const baseEnd = shiftYmd(latestDate, -1);
-    const deviations = [];
-
-    state.seriesByItem.forEach((series, itemName) => {
-      const today = series.find((r) => r.sale_date === latestDate);
-      if (!today || !isPositive(today.avg_price) || !isPositive(today.quantity)) {
-        return;
-      }
-      const baseRows = series.filter(
-        (r) => r.sale_date >= baseStart && r.sale_date <= baseEnd && isPositive(r.avg_price)
-      );
-      if (baseRows.length < minBaseDays) {
-        return;
-      }
-      const baseline = median(baseRows.map((r) => r.avg_price));
-      const idx = series.indexOf(today);
-      const prev = idx > 0 ? series[idx - 1] : null;
-      deviations.push({
-        item_name: itemName,
-        current: today.avg_price,
-        baseline,
-        deviation: ((today.avg_price - baseline) / baseline) * 100,
-        dayChange: prev && isPositive(prev.avg_price) ? ((today.avg_price - prev.avg_price) / prev.avg_price) * 100 : null,
-      });
+    const { baseStart, baseEnd, items: deviations } = computeDeviations(state.seriesByItem, latestDate, {
+      baseDays,
+      minBaseDays,
     });
 
     const high = deviations
-      .filter((d) => d.deviation > 0)
-      .sort((a, b) => b.deviation - a.deviation)
+      .filter((d) => d.deviationPct > 0)
+      .sort((a, b) => b.deviationPct - a.deviationPct)
       .slice(0, 3);
     const low = deviations
-      .filter((d) => d.deviation < 0)
-      .sort((a, b) => a.deviation - b.deviation)
+      .filter((d) => d.deviationPct < 0)
+      .sort((a, b) => a.deviationPct - b.deviationPct)
       .slice(0, 3);
 
     clearChildren(kpiCardsEl);
@@ -777,18 +708,18 @@
 
       const item = document.createElement("div");
       item.className = "kpi-item";
-      item.textContent = d.item_name;
+      item.textContent = d.item;
       article.appendChild(item);
 
       const rate = document.createElement("div");
       rate.className = `kpi-rate ${type}`;
-      rate.textContent = fmtRate(d.deviation);
+      rate.textContent = fmtRate(d.deviationPct);
       article.appendChild(rate);
 
       [
-        ["kpi-sub", `本日 ${fmtPrice(d.current)}`],
+        ["kpi-sub", `本日 ${fmtPrice(d.price)}`],
         ["kpi-sub", `${baseDays}日中央値 ${fmtPrice(d.baseline)}`],
-        ["kpi-sub kpi-sub-minor", `前日比 ${d.dayChange == null ? "-" : fmtRate(d.dayChange)}`],
+        ["kpi-sub kpi-sub-minor", `前日比 ${d.dayChangePct == null ? "-" : fmtRate(d.dayChangePct)}`],
       ].forEach(([className, text]) => {
         const sub = document.createElement("div");
         sub.className = className;
@@ -1038,18 +969,6 @@
       chart.dispose();
       host.remove();
     }
-  }
-
-  function median(values) {
-    if (!values.length) {
-      return 0;
-    }
-    const sorted = [...values].sort((a, b) => a - b);
-    const mid = Math.floor(sorted.length / 2);
-    if (sorted.length % 2 === 0) {
-      return (sorted[mid - 1] + sorted[mid]) / 2;
-    }
-    return sorted[mid];
   }
 
   function quantile(values, q) {
@@ -1426,22 +1345,6 @@
     corrMetaLabelEl.textContent = `期間: ${periodLabel(state.periodDays)} | 最低共通日数: ${corrData.minOverlap} 日 | ペア数: ${corrData.pairs.length}`;
   }
 
-  function weightedPrice(rows) {
-    let qty = 0;
-    let sum = 0;
-    rows.forEach((r) => {
-      if (isPositive(r.avg_price) && isPositive(r.quantity)) {
-        qty += r.quantity;
-        sum += r.avg_price * r.quantity;
-      }
-    });
-    return qty > 0 ? sum / qty : null;
-  }
-
-  function sumQuantity(rows) {
-    return rows.reduce((acc, r) => acc + (isPositive(r.quantity) ? r.quantity : 0), 0);
-  }
-
   // 直近7日と前の7日を比べた、入荷量の変化率(横軸)と販売価格中値の変化率(縦軸)。
   // 中値は入荷量で加重平均する。表示期間の切り替えとは連動しない。
   function renderWeeklyMap() {
@@ -1452,42 +1355,16 @@
       weeklyMapChart.clear();
       return;
     }
-    const recentStart = shiftYmd(latestDate, -6);
-    const priorStart = shiftYmd(latestDate, -13);
-    const priorEnd = shiftYmd(latestDate, -7);
+    const { recentStart, priorStart, priorEnd, points } = computeWeekly(state.seriesByItem, latestDate);
     const topN = Number(config.weeklyMapTopItems) || 20;
-
-    const points = [];
-    state.seriesByItem.forEach((series, itemName) => {
-      const recent = series.filter((r) => r.sale_date >= recentStart && r.sale_date <= latestDate);
-      const prior = series.filter((r) => r.sale_date >= priorStart && r.sale_date <= priorEnd);
-      const qRecent = sumQuantity(recent);
-      const qPrior = sumQuantity(prior);
-      const pRecent = weightedPrice(recent);
-      const pPrior = weightedPrice(prior);
-      if (!(qRecent > 0) || !(qPrior > 0) || pRecent == null || pPrior == null) {
-        return;
-      }
-      points.push({
-        item_name: itemName,
-        qRecent,
-        qPrior,
-        pRecent,
-        pPrior,
-        qtyChange: ((qRecent - qPrior) / qPrior) * 100,
-        priceChange: ((pRecent - pPrior) / pPrior) * 100,
-        total: qRecent + qPrior,
-      });
-    });
-    points.sort((a, b) => b.total - a.total);
     // 2軸グラフ・品目別価格推移で選択中の品目は、入荷量の順位に関係なく必ず表示する
     const selectedItems = [...new Set([state.focusItem, ...state.trendItems].filter(Boolean))];
     const selectedSet = new Set(selectedItems);
     const topPoints = points.slice(0, topN);
-    const topSet = new Set(topPoints.map((p) => p.item_name));
-    const extraPoints = points.filter((p) => selectedSet.has(p.item_name) && !topSet.has(p.item_name));
+    const topSet = new Set(topPoints.map((p) => p.item));
+    const extraPoints = points.filter((p) => selectedSet.has(p.item) && !topSet.has(p.item));
     const shown = [...topPoints, ...extraPoints];
-    const shownSet = new Set(shown.map((p) => p.item_name));
+    const shownSet = new Set(shown.map((p) => p.item));
     const missing = selectedItems.filter((item) => !shownSet.has(item));
 
     weeklyMapMetaLabelEl.textContent = `直近7日（${formatYmd(recentStart)}〜${formatYmd(latestDate)}） vs 前の7日（${formatYmd(priorStart)}〜${formatYmd(priorEnd)}） | 入荷量上位${topPoints.length}品目${extraPoints.length ? `＋選択中の${extraPoints.length}品目` : ""}`;
@@ -1512,8 +1389,8 @@
     }
 
     const niceMax = (values) => Math.ceil((Math.max(10, ...values.map(Math.abs)) * 1.15) / 20) * 20;
-    const xMax = niceMax(shown.map((p) => p.qtyChange));
-    const yMax = niceMax(shown.map((p) => p.priceChange));
+    const xMax = niceMax(shown.map((p) => p.quantityChangePct));
+    const yMax = niceMax(shown.map((p) => p.priceChangePct));
     const maxTotal = Math.max(...shown.map((p) => p.total));
     // 変化の大きい品目と、2軸グラフで選択中の品目だけ名前を出す
     const labelCount = Number(config.weeklyMapLabelItems) || 6;
@@ -1521,21 +1398,21 @@
       [...shown]
         .sort(
           (a, b) =>
-            Math.hypot(b.qtyChange / xMax, b.priceChange / yMax) - Math.hypot(a.qtyChange / xMax, a.priceChange / yMax)
+            Math.hypot(b.quantityChangePct / xMax, b.priceChangePct / yMax) - Math.hypot(a.quantityChangePct / xMax, a.priceChangePct / yMax)
         )
         .slice(0, labelCount)
-        .map((p) => p.item_name)
+        .map((p) => p.item)
     );
     selectedItems.forEach((item) => labeled.add(item));
 
     const fmtPct = (v) => `${v > 0 ? "+" : ""}${v.toFixed(1)}%`;
     const toMapPoint = (d) => {
-      const isFocus = d.item_name === state.focusItem;
-      const trendIdx = state.trendItems.indexOf(d.item_name);
+      const isFocus = d.item === state.focusItem;
+      const trendIdx = state.trendItems.indexOf(d.item);
       const isSelected = isFocus || trendIdx >= 0;
       return {
-        name: d.item_name,
-        value: [d.qtyChange, d.priceChange],
+        name: d.item,
+        value: [d.quantityChangePct, d.priceChangePct],
         point: d,
         symbolSize: 8 + 16 * Math.sqrt(d.total / maxTotal),
         // オレンジ: 2軸グラフの品目 / 線と同じ色: 品目別価格推移の品目 / 灰色: その他
@@ -1545,7 +1422,7 @@
             ? { color: trendColor(trendIdx), borderColor: "#fff", borderWidth: 1.5, opacity: 0.95 }
             : { color: "#a2afb0", opacity: 0.6 },
         label: {
-          show: labeled.has(d.item_name),
+          show: labeled.has(d.item),
           formatter: "{b}",
           position: "top",
           color: isFocus ? "#b0552a" : isSelected ? "#1d2c2f" : "#56696c",
@@ -1567,9 +1444,9 @@
               return "";
             }
             return [
-              `<b>${d.item_name}</b>`,
-              `入荷量: ${fmtPct(d.qtyChange)}（${Math.round(d.qPrior).toLocaleString("ja-JP")} → ${Math.round(d.qRecent).toLocaleString("ja-JP")}）`,
-              `販売価格中値: ${fmtPct(d.priceChange)}（${fmtPrice(d.pPrior)} → ${fmtPrice(d.pRecent)}）`,
+              `<b>${d.item}</b>`,
+              `入荷量: ${fmtPct(d.quantityChangePct)}（${Math.round(d.quantityPrior).toLocaleString("ja-JP")} → ${Math.round(d.quantityRecent).toLocaleString("ja-JP")}）`,
+              `販売価格中値: ${fmtPct(d.priceChangePct)}（${fmtPrice(d.pricePrior)} → ${fmtPrice(d.priceRecent)}）`,
             ].join("<br/>");
           },
         },
@@ -1627,7 +1504,7 @@
             type: "scatter",
             cursor: "pointer",
             labelLayout: { hideOverlap: true },
-            data: shown.filter((d) => !selectedSet.has(d.item_name)).map(toMapPoint),
+            data: shown.filter((d) => !selectedSet.has(d.item)).map(toMapPoint),
             z: 2,
           },
           // 選択中の品目（ラベルは常に表示）
@@ -1635,7 +1512,7 @@
             type: "scatter",
             cursor: "pointer",
             labelLayout: { moveOverlap: "shiftY" },
-            data: shown.filter((d) => selectedSet.has(d.item_name)).map(toMapPoint),
+            data: shown.filter((d) => selectedSet.has(d.item)).map(toMapPoint),
             z: 3,
           },
         ],
@@ -1646,58 +1523,12 @@
 
   // ---- 相図（7日 → 3日の二段の移動平均） ----
 
-  // 1段目: 暦の7日間（その日を含む過去7日）の、1取引日あたりの入荷量と、入荷量加重平均の中値。
-  // 暦の7日間には各曜日が1回ずつ入るので、曜日による偏りが消える。
-  // 入荷量を合計ではなく取引日数で割るのは、祝日などで7日間の取引日数が変わっても揺れないようにするため。
-  // 取引日が少ない日は null（線を途切れさせる）。
-  function rolling7(byDate, d, minDays) {
-    const rows = [];
-    for (let k = 6; k >= 0; k -= 1) {
-      const r = byDate.get(shiftYmd(d, -k));
-      if (r && isPositive(r.quantity) && isPositive(r.avg_price)) {
-        rows.push(r);
-      }
-    }
-    if (rows.length < minDays) {
-      return null;
-    }
-    const total = sumQuantity(rows);
-    return { q: total / rows.length, p: weightedPrice(rows), total };
-  }
-
-  // 2段目: 1段目の値をさらに過去3日間で平均する（重みは9日間で 1・2・3・3・3・3・3・2・1 になる）。
-  // 突出した入荷の日が窓に出入りするときの跳ねを抑える。中値は7日間の入荷量合計で重み付けする。
-  function rollingSeries(itemName, fromYmd, toYmd) {
-    const minDays = Number(config.rollingMinTradingDays) || 3;
-    const byDate = new Map((state.seriesByItem.get(itemName) || []).map((r) => [r.sale_date, r]));
-    const first = new Map();
-    for (let d = shiftYmd(fromYmd, -2); d <= toYmd; d = shiftYmd(d, 1)) {
-      first.set(d, rolling7(byDate, d, minDays));
-    }
-    const out = [];
-    for (let d = fromYmd; d <= toYmd; d = shiftYmd(d, 1)) {
-      const parts = [0, 1, 2].map((k) => first.get(shiftYmd(d, -k)));
-      if (parts.some((x) => x == null)) {
-        out.push({ date: d, q: null, p: null });
-        continue;
-      }
-      const total = parts.reduce((a, x) => a + x.total, 0);
-      out.push({
-        date: d,
-        q: parts.reduce((a, x) => a + x.q, 0) / 3,
-        p: parts.reduce((a, x) => a + x.p * x.total, 0) / total,
-      });
-    }
-    return out;
-  }
-
   function getPeriodRange() {
     const latest = getLatestDate(state.rows);
     if (!latest) {
       return null;
     }
-    const start = state.periodDays > 0 ? shiftYmd(latest, -(state.periodDays - 1)) : state.rows[0].sale_date;
-    return { start, end: latest };
+    return periodRange(latest, state.rows[0].sale_date, state.periodDays);
   }
 
   function getSelectedItems() {
@@ -1710,20 +1541,6 @@
       return "#d06f3b";
     }
     return trendColor(Math.max(0, state.trendItems.indexOf(item)));
-  }
-
-  // 正規化。ratio: 中央値との比 / z: (値 − 中央値) ÷ (1.4826 × MAD)
-  function makeScaler(values, mode, center) {
-    const med = center == null ? median(values) : center;
-    if (mode === "ratio") {
-      return (v) => v / med;
-    }
-    const mad = median(values.map((v) => Math.abs(v - med)));
-    // 値がほとんど動かない期間が長いと MAD が 0 に近づき、Zスコアが極端に大きくなるため下限を設ける
-    // （水準は中央値の2%、0 を中心にする変化率は1ポイント）
-    const floor = center === 0 ? 0.01 : Math.abs(med) * 0.02;
-    const scale = Math.max(mad * 1.4826, floor) || 1;
-    return (v) => (v - med) / scale;
   }
 
   function fmtRatio(v) {
@@ -1884,28 +1701,9 @@
 
     const tracks = [];
     const missing = [];
+    const minDays = Number(config.rollingMinTradingDays) || 3;
     items.forEach((item) => {
-      // 7日前との比較のため、表示期間の7日前から計算する
-      const rolled = rollingSeries(item, shiftYmd(range.start, -7), range.end);
-      const inPeriod = rolled.slice(7);
-      // 縦軸の前週比（7日前からの変化）は区間 [t−7, t] の真ん中（t−3.5日）の速さを表すため、
-      // 横軸の水準も同じ時刻（t−4日と t−3日の平均）にそろえる。
-      // 最新日の水準を使うと時刻が3.5日ずれ、偶然の揺れで点が斜めに流れる。
-      const raw = inPeriod.map((r, i) => {
-        const prev = rolled[i];
-        const midA = rolled[i + 3];
-        const midB = rolled[i + 4];
-        if (r[key] == null || prev[key] == null || midA[key] == null || midB[key] == null) {
-          return null;
-        }
-        return {
-          date: r.date,
-          level: (midA[key] + midB[key]) / 2,
-          p: (midA.p + midB.p) / 2,
-          q: (midA.q + midB.q) / 2,
-          change: r[key] / prev[key] - 1,
-        };
-      });
+      const raw = phaseTrack(state.seriesByItem.get(item), range, key, minDays);
       const valid = raw.filter(Boolean);
       if (valid.length < 2) {
         missing.push(item);
@@ -1920,7 +1718,8 @@
       tracks.push({ item, points, last: points.filter((pt) => pt !== "-").pop() });
     });
 
-    metaEl.textContent = `${formatYmd(range.start)}〜${formatYmd(range.end)} | 7日→3日の二段移動平均 | 横軸: ${scaleLabel(mode)} | 最新の点: ${formatYmd(shiftYmd(range.end, -8))}〜${formatYmd(shiftYmd(range.end, -7))}頃の状態`;
+    const latestPoint = actualTime(range.end);
+    metaEl.textContent = `${formatYmd(range.start)}〜${formatYmd(range.end)} | 7日→3日の二段移動平均 | 横軸: ${scaleLabel(mode)} | 最新の点: ${formatYmd(latestPoint.asOfFrom)}〜${formatYmd(latestPoint.asOfTo)}頃の状態`;
     setNotice(noticeEl, missing);
     if (!tracks.length) {
       renderEmptyChart(chart, "表示できるデータがありません。");
@@ -1963,12 +1762,10 @@
     const fmtChange = (pt) =>
       mode === "ratio" ? `${pt.change > 0 ? "+" : ""}${(pt.change * 100).toFixed(1)}%` : `${fmtScaled(pt.value[1], "z")}（${(pt.change * 100).toFixed(1)}%）`;
 
-    // 表示用の「実際の時点」。二段の移動平均（9日窓）の値は、計算上の日付 d より約4日前を中心とする。
-    // 水準はさらに d−3.5 にそろえているので、点は計算上の日付の約7.5日前（d−8〜d−7）の状態を表す。
-    // 変化は、約 d−11 を中心とする値から約 d−4 を中心とする値への変化。
-    const pointWhen = (d) => `${formatYmd(shiftYmd(d, -8))}〜${formatYmd(shiftYmd(d, -7))}頃`;
+    // 表示用の「実際の時点」（analytics.js の actualTime）。点は計算上の日付の約7.5日前（d−8〜d−7）の状態を表す
     const levelLine = (pt) => {
-      const when = pointWhen(pt.date);
+      const t = actualTime(pt.date);
+      const when = `${formatYmd(t.asOfFrom)}〜${formatYmd(t.asOfTo)}頃`;
       return key === "p"
         ? `販売価格中値（${when}）: ${fmtPrice(pt.p)}（${fmtScaled(pt.value[0], mode)}）`
         : `入荷量・1取引日平均（${when}）: ${Math.round(pt.q).toLocaleString("ja-JP")}（${fmtScaled(pt.value[0], mode)}）`;
@@ -1985,10 +1782,11 @@
             if (!pt || !pt.item) {
               return "";
             }
+            const t = actualTime(pt.date);
             return [
               `<b>${pt.item}</b>`,
               levelLine(pt),
-              `${changeName}（${formatYmd(shiftYmd(pt.date, -11))}頃→${formatYmd(shiftYmd(pt.date, -4))}頃）: ${fmtChange(pt)}`,
+              `${changeName}（${formatYmd(t.changeFrom)}頃→${formatYmd(t.changeTo)}頃）: ${fmtChange(pt)}`,
             ].join("<br/>");
           },
         },

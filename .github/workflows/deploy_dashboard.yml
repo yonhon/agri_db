@@ -32,7 +32,10 @@ jobs:
         run: |
           mkdir public
           cp -r dashboard/* public/
-          for asset in public/*.js public/*.css; do
+          # 名前にハッシュを付け、読み込む側（HTML と、import する JS）の名前も書き換える。
+          # 読み込まれる側を先に処理する（app.js が import する analytics.js を先にしないと、
+          # app.js のハッシュが、書き換える前の中身で決まってしまう）。処理済みのファイルは、下の -f で飛ばす
+          for asset in public/analytics.js public/*.js public/*.css; do
             if [ ! -f "$asset" ]; then
               continue
             fi
@@ -42,8 +45,8 @@ jobs:
             hash=$(sha256sum "$asset" | cut -c1-12)
             new_name="${name}.${hash}.${ext}"
             mv "$asset" "public/${new_name}"
-            for html in public/*.html; do
-              sed -i "s|\\./${base}|./${new_name}|g" "$html"
+            for ref in public/*.html public/*.js; do
+              sed -i "s|\\./${base}|./${new_name}|g" "$ref"
             done
           done
 

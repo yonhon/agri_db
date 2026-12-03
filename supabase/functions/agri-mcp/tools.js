@@ -11,7 +11,7 @@ import {
   quantityQuadrant,
   shiftYmd,
   weeklyLabel,
-} from "./analytics.js";
+} from "./lib/analytics.js";
 
 const round = (v, digits = 1) => (Number.isFinite(v) ? Number(v.toFixed(digits)) : null);
 const yen = (v) => (Number.isFinite(v) ? Math.round(v) : null);
