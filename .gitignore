@@ -9,3 +9,6 @@ experiment
 agri_line_digest/
 
 .claude/settings.local.json
+
+# 起動などの計測ログ（HAR）。アカウントのトークンや閲覧者 ID を含むので公開しない。分析は private の inoo_farm/docs/agri_db/ に置く
+log/
