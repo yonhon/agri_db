@@ -15,3 +15,6 @@ log/
 
 # MCP サーバーへの計算の写し（dashboard/analytics.js から scripts/sync-mcp-lib.mjs が作る）
 supabase/functions/agri-mcp/lib/
+
+# jev-lint の判定の結果（README の「jev-lint」）
+.jev-lint/
