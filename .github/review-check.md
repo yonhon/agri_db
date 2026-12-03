@@ -25,6 +25,11 @@
 - [ ] 半年の間に開いた「データの更新が止まっている」「Supabase からの取り込みの起動が止まっている」の Issue を見て、年末年始のほかに鳴った理由を確かめる
 - [ ] DB の容量（field_plan と共有。無料枠は 500 MB）と、そのうちの `source_pdfs` の大きさを確かめる
 
+計算のテストの効き目の確かめです（README の「Mutation testing」）。
+
+- [ ] `node mutation/run.mjs` で全体を回し、`node mutation/summary.mjs` の表を `docs/mutation-runs.md` に足す。前の記録より気づかない変異が増えていたら、テストを足す
+- [ ] field_plan で mutator の版を上げていたら、同じ版に上げ、全体を回して記録する
+
 使われていないコードと、きまりの確かめです。
 
 - [ ] エージェントに、`dashboard/` と `supabase/functions/agri-mcp/` の使われていない export と関数を探させる。`dashboard/analytics.js` は、ダッシュボードと MCP サーバー（`lib/` の写し）の両方から使われる

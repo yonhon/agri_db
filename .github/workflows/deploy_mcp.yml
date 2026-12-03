@@ -11,6 +11,8 @@ on:
       - "supabase/**"
       - "scripts/sync-mcp-lib.mjs"
       - "tests/agri-mcp.test.mjs"
+      - "tests/analytics.test.mjs"
+      - "tests/test-api.mjs"
       - ".github/workflows/deploy_mcp.yml"
   push:
     branches: ["main"]
@@ -19,6 +21,8 @@ on:
       - "supabase/**"
       - "scripts/sync-mcp-lib.mjs"
       - "tests/agri-mcp.test.mjs"
+      - "tests/analytics.test.mjs"
+      - "tests/test-api.mjs"
       - ".github/workflows/deploy_mcp.yml"
 
 permissions:
@@ -42,7 +46,7 @@ jobs:
           node-version: "22"
 
       - name: Run tests
-        run: node --test tests/agri-mcp.test.mjs
+        run: node --test tests/agri-mcp.test.mjs tests/analytics.test.mjs
 
   deploy:
     needs: test

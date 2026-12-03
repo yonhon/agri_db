@@ -1,0 +1,14 @@
+{
+  "$schema": "./node_modules/@mizchi/mutator/schema/mutator.config.schema.json",
+  "runner": "vitest",
+  "vitestConfig": "mutation/vitest.config.mjs",
+  "include": [
+    "dashboard/analytics.js"
+  ],
+  "reporters": [
+    "text",
+    "json",
+    "html"
+  ],
+  "reportDir": "mutation/report"
+}

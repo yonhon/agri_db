@@ -1,0 +1,50 @@
+{
+  "13dc0eqt63e": {
+    "reason": "等価: sumQuantity は正の入荷量だけを足すので、合計が 0 なら加重平均の行もなく、weightedPrice は null になる。入荷量の条件で外れる品目は、中値の条件（pRecent == null、pPrior == null）でも必ず外れる",
+    "where": "dashboard/analytics.js:111:11 qRecent > 0 -> qRecent >= 0"
+  },
+  "1co7ydx036g": {
+    "reason": "等価: 本日の行が系列の先頭（idx が 0）なら series[-1] は undefined で、前の行がないのと同じく前日比と前日は null になる",
+    "where": "dashboard/analytics.js:83:18 idx > 0 -> true"
+  },
+  "1k8impcl79x": {
+    "reason": "等価: 本日の行が系列の先頭（idx が 0）なら series[-1] は undefined で、前の行がないのと同じく前日比と前日は null になる",
+    "where": "dashboard/analytics.js:83:18 idx > 0 -> idx >= 0"
+  },
+  "1ou2abb5sr0": {
+    "reason": "等価: 同じ日付なら latest に同じ値を入れ直すだけで、最新日は変わらない",
+    "where": "dashboard/analytics.js:60:20 r.sale_date > latest -> r.sale_date >= latest"
+  },
+  "1rsmbdtvyp7": {
+    "reason": "等価: series が無いときの予備の配列。中身を変えても、日付（sale_date）を持たないので byDate.get で見つかる行は増えない",
+    "where": "dashboard/analytics.js:153:37 [] -> [\"Stryker was here!\"]"
+  },
+  "21f3cul7ops": {
+    "reason": "等価: sumQuantity は正の入荷量だけを足すので、合計が 0 なら加重平均の行もなく、weightedPrice は null になる。入荷量の条件で外れる品目は、中値の条件（pRecent == null、pPrior == null）でも必ず外れる",
+    "where": "dashboard/analytics.js:111:11 qRecent > 0 -> true"
+  },
+  "24an8m6m4zs": {
+    "reason": "等価: sumQuantity は正の入荷量だけを足すので、合計が 0 なら加重平均の行もなく、weightedPrice は null になる。入荷量の条件で外れる品目は、中値の条件（pRecent == null、pPrior == null）でも必ず外れる",
+    "where": "dashboard/analytics.js:111:9 !(qRecent > 0) || !(qPrior > 0) -> false"
+  },
+  "293gwgsibzi": {
+    "reason": "等価: makeScaler は mode が \"ratio\" のときだけ比にし、それ以外は Z スコアにする。\"\" も Z スコアになる",
+    "where": "dashboard/analytics.js:191:29 \"z\" -> \"\""
+  },
+  "2c3dgw46ay4": {
+    "reason": "等価: sumQuantity は正の入荷量だけを足すので、合計が 0 なら加重平均の行もなく、weightedPrice は null になる。入荷量の条件で外れる品目は、中値の条件（pRecent == null、pPrior == null）でも必ず外れる",
+    "where": "dashboard/analytics.js:111:29 qPrior > 0 -> qPrior >= 0"
+  },
+  "8p5svlyjok": {
+    "reason": "等価: sumQuantity は正の入荷量だけを足すので、合計が 0 なら加重平均の行もなく、weightedPrice は null になる。入荷量の条件で外れる品目は、中値の条件（pRecent == null、pPrior == null）でも必ず外れる",
+    "where": "dashboard/analytics.js:111:9 !(qRecent > 0) || !(qPrior > 0) -> (!(qRecent > 0) && !(qPrior > 0))"
+  },
+  "lin3nmnv95": {
+    "reason": "等価: sumQuantity は正の入荷量だけを足すので、合計が 0 なら加重平均の行もなく、weightedPrice は null になる。入荷量の条件で外れる品目は、中値の条件（pRecent == null、pPrior == null）でも必ず外れる",
+    "where": "dashboard/analytics.js:111:29 qPrior > 0 -> true"
+  },
+  "nl205tscba": {
+    "reason": "等価: g が付いているので、空白の並びを 1 つずつ消しても、まとめて消しても結果は同じ",
+    "where": "dashboard/analytics.js:336:14 /\\s+/g -> /\\s/g"
+  }
+}

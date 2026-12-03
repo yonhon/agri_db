@@ -375,6 +375,7 @@ node --test tests/agri-mcp.test.mjs
 | テスト | 流し方 | CI で流すとき |
 |---|---|---|
 | 取り込みの読み取り（`tests/test_parser.py`） | `python -m unittest discover -s tests -p "test_*.py"`（`SUPABASE_DB_URL` が要る） | `src/`・`tests/`・`scripts/`・`requirements.txt` を変えたとき（`test_ingest.yml`） |
+| 計算（`tests/analytics.test.mjs`） | `node --test tests/analytics.test.mjs` | `dashboard/analytics.js` かこのテストを変えたとき。ダッシュボードの公開と MCP の配備の前（`deploy_dashboard.yml`、`deploy_mcp.yml`） |
 | MCP サーバー（`tests/agri-mcp.test.mjs`） | `node --test tests/agri-mcp.test.mjs` | `supabase/` かこのテストを変えたとき。通ったら配備する（`deploy_mcp.yml`） |
 | データの古さの数え方（`tests/test_freshness.py`） | `python -m unittest tests.test_freshness` | 取り込みの読み取りと一緒に流す（`test_ingest.yml`） |
 | ダッシュボードの通しテスト（`tests/e2e/`） | `node --test "tests/e2e/*.test.mjs"`（Chrome と Node 22 以降が要る） | ダッシュボードを配る前。配る形（`public/`）で流し、失敗したら配らない（`deploy_dashboard.yml`） |
@@ -393,6 +394,29 @@ node --test tests/agri-mcp.test.mjs
 2. `python scripts/cdn_sri.py <版を固定した URL>` で `integrity` を出す。
 3. 2 つの画面の `src` と `integrity` を書き換える。
 4. `node --test "tests/e2e/*.test.mjs"` を流し、画面を開いてグラフと利用状況を確かめる。
+
+### Mutation testing（計算のテストの効き目）
+
+計算のテスト（`tests/analytics.test.mjs`）が、計算の誤りに本当に気づくかを、[mizchi/mutator](https://github.com/mizchi/mutator) で確かめます（field_plan と同じ）。計算のコード（`dashboard/analytics.js`）を 1 か所ずつ書き換え（`<` を `<=` に、`+` を `-` にする、など）、そのたびにテストを Vitest で動かして、テストが失敗するかを見ます。失敗しなかった書き換えは、テストが確かめていない所です。
+
+mutator と Vitest は `mutation/` にだけ入れます（リポジトリの直下には package.json と node_modules を置きません）。計算のテストは `tests/test-api.mjs` から `test` を読むので、`node --test` でも Vitest でも動きます。初めに一度、入れます。
+
+```bash
+npm --prefix mutation ci
+```
+
+回し方:
+
+```bash
+node mutation/run.mjs --since HEAD    # コミットしていない変更の所だけ。計算を直したら、コミットの前に回す
+node mutation/run.mjs                 # 全体（20 秒ほど）
+node mutation/summary.mjs             # 結果の表（docs/mutation-runs.md に足す）
+node mutation/run.mjs accept <key> --reason "等価: 理由"
+```
+
+- 結果は `mutation/report/index.html` で見ます。前回の結果は `.mutator/` に残り、変えていない関数は回し直しません（どちらも Git の対象外）。
+- どう書き換えても結果が変わらない変異は、`accept` で理由を付けて `mutator.accepted.json`（リポジトリの直下）に記録し、コミットします。記録した変異がなくなったときは、mutator が `stale` として挙げるので、記録から消します。
+- mutator と Vitest の版は field_plan と同じにします（`mutation/package.json`）。field_plan で版を上げたら、こちらも上げて全体を回し、`docs/mutation-runs.md` に足します。Dependabot の対象にはしません。
 
 ### jev-lint（変更を実装のきまりに照らす）
 
