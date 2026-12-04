@@ -307,6 +307,19 @@ export function weeklyLabel(quantityChangePct, priceChangePct) {
 // 山が 2 つある品目（データが 1 年に満たず、冬春の作物の旬が両端に分かれるなど）は、新しいほうで並ぶ。
 // docs/analyses.md の「品目どうしの関係」で、価格より入荷量のほうが季節の形がはっきり分かれた。
 
+// 出回りカレンダーの段階（色と、MCP の言葉）。smoothRatio が min 以上でいちばん上の段階。
+// ふだん並み（0.8〜1.25 倍）を 1 段にまとめ、1 倍の前後を行き来する品目がまだらにならないようにした
+export const SUPPLY_LEVELS = [
+  { min: 0, name: "少ない" },
+  { min: 0.8, name: "ふだん並み" },
+  { min: 1.25, name: "多め" },
+  { min: 2, name: "2倍以上" },
+];
+
+export function supplyLevel(ratio) {
+  return SUPPLY_LEVELS.findLastIndex((l) => ratio >= l.min);
+}
+
 export function weekStart(ymd) {
   const day = parseISODate(ymd).getUTCDay();
   return shiftYmd(ymd, -((day + 6) % 7));
@@ -348,7 +361,7 @@ function latestPeakIndex(smooth, peakRatio, minSeasonWeeks) {
   return argmaxLatest(smooth, 0, smooth.length - 1);
 }
 
-export function supplyCalendar(seriesByItem, { minWeeks = 4, maxWeeks = 53, limit = Infinity, peakRatio = 1.5, minSeasonWeeks = 1 } = {}
+export function supplyCalendar(seriesByItem, { minWeeks = 4, maxWeeks = 53, limit = Infinity, peakRatio = 1.5, minSeasonWeeks = 4 } = {}
 ) {
   let first = null;
   let last = null;
@@ -390,7 +403,9 @@ export function supplyCalendar(seriesByItem, { minWeeks = 4, maxWeeks = 53, limi
       if (c) c.smoothRatio = smooth[i];
     });
     const peak = latestPeakIndex(smooth, peakRatio, minSeasonWeeks);
-    items.push({ item, peakWeek: weeks[peak], cells, total: sumQuantity(byWeek.flat()) });
+    // inSeason: 最新の週が旬の中（smoothRatio が peakRatio 以上）
+    const inSeason = smooth[smooth.length - 1] >= peakRatio;
+    items.push({ item, peakWeek: weeks[peak], inSeason, cells, total: sumQuantity(byWeek.flat()) });
   });
   const kept = items.sort((a, b) => b.total - a.total).slice(0, limit);
   // 並べ替えは元の順を保つので、山が同じ週の品目は入荷量の多い順のまま

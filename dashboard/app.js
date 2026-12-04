@@ -10,6 +10,7 @@ import {
   periodRange,
   phaseTrack,
   supplyCalendar,
+  supplyLevel,
   actualTime,
   itemReading,
   normalizeName,
@@ -1151,22 +1152,12 @@ import {
 
   // 出回りカレンダー（品目 × 週の入荷量）。表示期間によらず、読み込んだ全期間で描く（季節を見る図のため）。
   // 色は、その品目の取引のある週の中央値と比べた、1取引日あたりの入荷量の、前後の週との平均。計算は analytics.js の supplyCalendar
-  // オレンジ 1 色の濃淡。多いほど濃く、ふだんより少ない週（0.8倍未満）と取引のない週は白。
-  // ふだん並み（0.8〜1.25倍）を 1 段にまとめ、1 倍の前後を行き来する品目がまだらにならないようにした。
+  // オレンジ 1 色の濃淡。段階（境目）は analytics.js の SUPPLY_LEVELS で、ここは各段階の色。少ない週と取引のない週は白。
   // 2 色（茶と青緑）は、まだらでごちゃついた。青系は、濃いと悪い意味に読まれるおそれがある。
   // 凡例は index.html、色は styles.css の .supply-* にもある
-  const SUPPLY_LEVELS = [
-    { min: 2, color: "#94461a" },
-    { min: 1.25, color: "#d4742c" },
-    { min: 0.8, color: "#eda766" },
-    { min: 0, color: "#ffffff" },
-  ];
+  const SUPPLY_COLORS = ["#ffffff", "#eda766", "#d4742c", "#94461a"];
   const SUPPLY_NONE_COLOR = "#ffffff";
   const SUPPLY_ROW_HEIGHT = 15;
-
-  function supplyLevel(ratio) {
-    return SUPPLY_LEVELS.findIndex((l) => ratio >= l.min);
-  }
 
   function fmtMonthDay(ymd) {
     const d = parseISODate(ymd);
@@ -1177,7 +1168,6 @@ import {
     const topItems = Number(config.supplyCalendarTopItems) || 50;
     const { weeks, items, itemCount } = supplyCalendar(state.seriesByItem || new Map(), {
       limit: state.supplyAll ? Infinity : topItems,
-      minSeasonWeeks: Number(config.supplyCalendarMinSeasonWeeks) || 1,
     });
     if (!items.length) {
       supplyMetaLabelEl.textContent = "表示データがありません。";
@@ -1253,7 +1243,7 @@ import {
           dimension: 2,
           pieces: [
             { value: -1, color: SUPPLY_NONE_COLOR },
-            ...SUPPLY_LEVELS.map((l, i) => ({ value: i, color: l.color })),
+            ...SUPPLY_COLORS.map((color, i) => ({ value: i, color })),
           ],
         },
         series: [

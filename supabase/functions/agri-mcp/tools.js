@@ -10,6 +10,9 @@ import {
   priceQuadrant,
   quantityQuadrant,
   shiftYmd,
+  SUPPLY_LEVELS,
+  supplyCalendar,
+  supplyLevel,
   weeklyLabel,
 } from "./lib/analytics.js";
 
@@ -321,6 +324,67 @@ export const TOOLS = [
           "移動平均と時点合わせのため、最新の点は約1週間前の状態。足元の値は get_price_ranking や get_item_history で確認する。",
         ],
         items: results,
+      };
+    },
+  },
+  {
+    name: "get_supply_calendar",
+    description:
+      "品目ごとの出回りの時期（ダッシュボードの出回りカレンダーと同じ計算）。週ごと（月曜はじまり）の1取引日あたりの入荷量を、その品目のふだん（取引のある週の中央値）と比べ、前後の週とならした比で「少ない／ふだん並み／多め／2倍以上」に分ける。今が旬か、直近の旬の山の週も返す。どの品目がいつ出回るか、今が旬の品目はどれかを調べるのに使う。",
+    inputSchema: {
+      type: "object",
+      properties: {
+        top: { type: "integer", minimum: 0, maximum: 150, default: 20, description: "期間の入荷量が多い品目の件数" },
+        items: { type: "array", items: { type: "string" }, maxItems: 20, description: "必ず含める品目" },
+        weeks: { type: "integer", minimum: 1, maximum: 53, default: 8, description: "返す週の数（最新の週から遡る）" },
+      },
+    },
+    annotations: { readOnlyHint: true, openWorldHint: false },
+    run(ctx, args) {
+      const top = intArg(args.top, { def: 20, min: 0, max: 150, name: "top" });
+      const weekCount = intArg(args.weeks, { def: 8, min: 1, max: 53, name: "weeks" });
+      const wanted = (args.items || []).map((q) => resolveItem(ctx, q));
+      const calendar = supplyCalendar(ctx.seriesByItem);
+      const chosen = new Set(
+        [...calendar.items]
+          .sort((a, b) => b.total - a.total)
+          .slice(0, top)
+          .map((it) => it.item)
+      );
+      wanted.forEach((name) => chosen.add(name));
+      const from = Math.max(0, calendar.weeks.length - weekCount);
+      const shown = calendar.items.filter((it) => chosen.has(it.item));
+      const missing = wanted.filter((name) => !shown.some((it) => it.item === name));
+      return {
+        latest_data_date: ctx.latest,
+        weeks: { from: calendar.weeks[from], to: calendar.weeks[calendar.weeks.length - 1], count: calendar.weeks.length - from },
+        notes: [
+          "ratio はその週の1取引日あたりの入荷量と、その品目のふだん（取引のある週の中央値）との比。smooth_ratio は前後の週との平均（3週の移動平均。期間の両端は2週、取引のない週は0）で、level はこれで決める。",
+          `level の境目: ${SUPPLY_LEVELS.map((l) => `${l.name} ${l.min}倍以上`).join("、")}。`,
+          "旬は smooth_ratio が1.5倍以上の週が4週以上続くところ（最新の週まで続くところは短くても旬）。latest_season_peak_week は直近の旬の山の週（旬がなければ全期間でいちばん多い週）。items はこの週の新しい順。",
+          "データは 2026-04 から。1年に満たないうちは、冬から春の作物の旬が期間の両端に分かれる。最新の週は、latest_data_date までの途中の週のことがある。",
+        ],
+        items: shown.map((it) => ({
+          item: it.item,
+          in_season_now: it.inSeason,
+          latest_season_peak_week: it.peakWeek,
+          recent_weeks: it.cells.slice(from).map((c, i) => {
+            const week = calendar.weeks[from + i];
+            if (!c) {
+              return { week, level: "取引なし" };
+            }
+            return {
+              week,
+              level: SUPPLY_LEVELS[supplyLevel(c.smoothRatio)].name,
+              smooth_ratio: round(c.smoothRatio, 2),
+              ratio: round(c.ratio, 2),
+              quantity_per_trading_day: round(c.quantityPerDay, 0),
+              price_median_yen: yen(c.price),
+              trading_days: c.days,
+            };
+          }),
+        })),
+        not_shown: missing.length ? { items: missing, reason: "取引のある週が4週に満たない" } : undefined,
       };
     },
   },

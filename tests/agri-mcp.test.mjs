@@ -72,7 +72,7 @@ test("notifications get 202, GET gets 405, unknown method is -32601, batches wor
 test("tools/list exposes read-only tools without implementation details", async () => {
   const { rpc } = setup();
   const { tools } = (await rpc("tools/list")).result;
-  assert.deepEqual(tools.map((t) => t.name), ["list_items", "get_item_history", "get_price_ranking", "get_weekly_change", "get_phase_state"]);
+  assert.deepEqual(tools.map((t) => t.name), ["list_items", "get_item_history", "get_price_ranking", "get_weekly_change", "get_phase_state", "get_supply_calendar"]);
   tools.forEach((t) => {
     assert.equal(t.run, undefined);
     assert.equal(t.inputSchema.type, "object");
@@ -111,6 +111,31 @@ test("phase state labels the cycle and reports the actual time of the point", as
   // 最新の点は、データ最新日の7〜8日前
   const latest = res.latest_data_date;
   assert.equal(item.latest_point_as_of.slice(0, 10), new Date(Date.parse(`${latest}T00:00:00Z`) - 8 * 864e5).toISOString().slice(0, 10));
+});
+
+test("supply calendar returns the dashboard's levels for the recent weeks of the chosen items", async () => {
+  const { call } = setup();
+  const r = await call("get_supply_calendar", { top: 0, items: ["れたす", "しまばなな"], weeks: 4 });
+  const body = JSON.parse(r.content[0].text);
+  assert.equal(body.weeks.count, 4);
+  assert.deepEqual(body.items.map((x) => x.item).sort(), ["レタス", "島バナナ"]);
+  const banana = body.items.find((x) => x.item === "島バナナ");
+  assert.equal(banana.in_season_now, false);
+  assert.deepEqual(
+    banana.recent_weeks.map((w) => [w.level, w.ratio]),
+    Array(4).fill(["ふだん並み", 1])
+  );
+  const lettuce = body.items.find((x) => x.item === "レタス");
+  assert.equal(lettuce.recent_weeks.length, 4);
+  lettuce.recent_weeks.forEach((w) => assert.ok(["少ない", "ふだん並み", "多め", "2倍以上"].includes(w.level)));
+  assert.match(lettuce.latest_season_peak_week, /^\d{4}-\d{2}-\d{2}$/);
+  // 既定は入荷量の多い 20 品目と 8 週
+  const all = JSON.parse((await call("get_supply_calendar", {})).content[0].text);
+  assert.equal(all.items.length, 2);
+  assert.equal(all.weeks.count, 8);
+  const bad = await call("get_supply_calendar", { weeks: 0 });
+  assert.equal(bad.isError, true);
+  assert.match(bad.content[0].text, /weeks は 1〜53/);
 });
 
 test("two-stage moving average has weights 1,2,3,3,3,3,3,2,1 (/21)", () => {

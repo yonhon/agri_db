@@ -26,7 +26,9 @@ import {
   rollingSeries,
   shiftYmd,
   sumQuantity,
+  SUPPLY_LEVELS,
   supplyCalendar,
+  supplyLevel,
   weeklyLabel,
   weekStart,
   weightedPrice,
@@ -419,7 +421,9 @@ test("出回りカレンダー: 取引のある週が minWeeks 以上の品目�
 
 const weekly = (item, quantities) =>
   quantities.map((q, i) => (q ? row(shiftYmd("2026-04-06", 7 * i), q, 100, item) : null)).filter(Boolean);
-const peakOf = (quantities) => supplyCalendar(buildSeriesByItem(weekly("A", quantities))).items[0].peakWeek;
+// 短い旬の扱いは別のテストで確かめるので、ここでは 1 週の旬も数える
+const peakOf = (quantities) =>
+  supplyCalendar(buildSeriesByItem(weekly("A", quantities)), { minSeasonWeeks: 1 }).items[0].peakWeek;
 
 test("出回りカレンダー: 山は直近の旬（移動平均が 1.5 倍以上の続く区間）の中でいちばん高い週", () => {
   // 中央値 10。比 8,8,8,1,1,1,1,1,1,1,2,6,2,1,1 の 3 週平均は 8,8,5.7,3.3,1,…,1.3,3,3.3,3,1.3,1
@@ -490,7 +494,7 @@ test("出回りカレンダー: minSeasonWeeks 週に満たない旬は飛ばす
   const ratios = [4, 4, 4, 4, 1, 1, 1, 1, 1, 1, 1, 4, 1, 1, 1, 1, 1];
   assert.equal(peakWith(ratios, { minSeasonWeeks: 4 }), "2026-04-20", "3 週の旬を飛ばし、0〜4 週目の山（4 が並ぶうち新しい 2 週目）");
   assert.equal(peakWith(ratios, { minSeasonWeeks: 3 }), "2026-06-29", "3 週ちょうどの旬は数える");
-  assert.equal(peakWith(ratios), "2026-06-29", "既定では短い旬も数える");
+  assert.equal(peakWith(ratios), "2026-04-20", "既定は 4 週");
   // 11 週目の 3 週平均は (1+1+2.5)/3 = 1.5 ちょうどで、旬の始まりに入れる。11〜14 週目でちょうど 4 週の旬になり、山は 13 週目
   const edge = [4, 4, 4, 4, 1, 1, 1, 1, 1, 1, 1, 1, 2.5, 2, 2, 1, 1, 1, 1, 1, 1];
   assert.equal(peakWith(edge, { minSeasonWeeks: 4 }), "2026-07-06");
@@ -512,4 +516,22 @@ test("出回りカレンダー: 色に使う smoothRatio は前後 1 週との�
   close(a.cells[3].smoothRatio, 10 / 9);
   close(a.cells[4].smoothRatio, 5 / 3, "最後の週は 2 週の平均");
   close(a.cells[1].ratio, 4 / 3, "ratio はその週の値のまま");
+});
+
+test("出回りカレンダーの段階: 境目はその段階に入れる", () => {
+  assert.deepEqual(
+    SUPPLY_LEVELS.map((l) => l.name),
+    ["少ない", "ふだん並み", "多め", "2倍以上"]
+  );
+  assert.deepEqual(
+    [0, 0.79, 0.8, 1.24, 1.25, 1.99, 2, 5].map(supplyLevel),
+    [0, 0, 1, 1, 2, 2, 3, 3]
+  );
+});
+
+test("出回りカレンダー: 最新の週の smoothRatio が 1.5 以上なら、今が旬", () => {
+  const [now] = supplyCalendar(buildSeriesByItem(weekly("A", [10, 10, 10, 10, 10, 10, 10, 20]))).items;
+  assert.equal(now.inSeason, true, "最後の週は (1+2)/2 = 1.5");
+  const [past] = supplyCalendar(buildSeriesByItem(weekly("A", [40, 40, 40, 40, 10, 10, 10, 10, 10]))).items;
+  assert.equal(past.inSeason, false);
 });

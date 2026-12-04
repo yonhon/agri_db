@@ -10,5 +10,4 @@ window.DASHBOARD_CONFIG = {
   weeklyMapLabelItems: 6,
   rollingMinTradingDays: 3,
   supplyCalendarTopItems: 50,
-  supplyCalendarMinSeasonWeeks: 4,
 };

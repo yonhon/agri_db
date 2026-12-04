@@ -17,7 +17,7 @@ const INSTRUCTIONS = [
   "沖縄協同青果の市況PDFを毎日取り込んだデータ（品目ごとの日次の入荷量と販売価格）を返すサーバーです。",
   "価格はすべて「販売価格中値」（市況PDFの中値、1kgあたりの円）。入荷量は市況PDFの数量で、単位は kg。日付は取引日（日本時間）。",
   "品目名が分からないときは list_items で確認してください。ひらがなや部分一致でも照合します。",
-  "割高・割安は get_price_ranking、前週との比較は get_weekly_change、値動きの局面は get_phase_state、日々の推移は get_item_history を使います。",
+  "割高・割安は get_price_ranking、前週との比較は get_weekly_change、値動きの局面は get_phase_state、出回りの時期（今が旬の品目）は get_supply_calendar、日々の推移は get_item_history を使います。",
   "相平面図（get_phase_state）は移動平均のため約1週間前の状態を表します。足元の状況はランキングや日次の推移と合わせて判断してください。",
   "データは相場判断の参考情報であり、将来の価格を保証するものではありません。",
 ].join("\n");
