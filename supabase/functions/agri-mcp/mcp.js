@@ -9,7 +9,7 @@ const SERVER_INFO = {
   name: "agri-db-okinawa-market",
   title: "沖縄市況データ",
   // リリースの版（GitHub の Releases）と同じ番号にする。上げ方は docs/development.md の「リリース」
-  version: "0.6.0",
+  version: "0.7.0",
   icons: [{ src: ICON_PNG_128, mimeType: "image/png", sizes: ["128x128"] }],
 };
 
