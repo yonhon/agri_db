@@ -19,11 +19,11 @@ if (!existsSync(cli)) {
 }
 
 // - で始まらない引数（と、その前の引数の値でないもの）は、変異させるファイルとみなして --include にする
-const VALUED = new Set(["--since", "--include", "--exclude", "--reporter", "--report-dir", "--only", "--critical", "--time-budget", "--threshold-break", "-j", "--concurrency", "--max-workers", "--mutants-per-line", "--shard", "--scope"]);
+const VALUED = new Set(["--since", "--include", "--exclude", "--reporter", "--report-dir", "--only", "--critical", "--time-budget", "--threshold-break", "-j", "--concurrency", "--max-workers", "--mutants-per-line", "--shard", "--scope", "--exclude-mutator", "--enable-mutator", "--plugin", "--arid-callee", "--watch-throttle"]);
 const args = process.argv.slice(2);
 const passed = [];
-// accept（Kill できない変異を、理由を付けて mutator.accepted.json に記録する）と select-tests は、そのまま渡す
-const SUBCOMMANDS = new Set(["accept", "select-tests"]);
+// accept（Kill できない変異を、理由を付けて mutator.accepted.json に記録する）、select-tests、skipped（飛ばした変異の一覧）は、そのまま渡す
+const SUBCOMMANDS = new Set(["accept", "select-tests", "skipped"]);
 if (SUBCOMMANDS.has(args[0])) {
   passed.push(...args);
   args.length = 0;
