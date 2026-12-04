@@ -417,37 +417,51 @@ test("出回りカレンダー: 取引のある週が minWeeks 以上の品目�
   assert.deepEqual(supplyCalendar(new Map()), { weeks: [], items: [] });
 });
 
-test("出回りカレンダー: 山は 3 週の移動平均で決め、山の早い順、同じ週なら入荷量の多い順に並べる", () => {
-  const at = (item, quantities) => quantities.map((q, i) => (q ? row(shiftYmd("2026-04-06", 7 * i), q, 100, item) : null)).filter(Boolean);
+const weekly = (item, quantities) =>
+  quantities.map((q, i) => (q ? row(shiftYmd("2026-04-06", 7 * i), q, 100, item) : null)).filter(Boolean);
+const peakOf = (quantities) => supplyCalendar(buildSeriesByItem(weekly("A", quantities))).items[0].peakWeek;
+
+test("出回りカレンダー: 山は直近の旬（移動平均が 1.5 倍以上の続く区間）の中でいちばん高い週", () => {
+  // 中央値 10。比 8,8,8,1,1,1,1,1,1,1,2,6,2,1,1 の 3 週平均は 8,8,5.7,3.3,1,…,1.3,3,3.3,3,1.3,1
+  // 旬は 0〜3 週目と 10〜12 週目。新しいほうの山は 11 週目。全期間でいちばん高いのは 1 週目
+  assert.equal(peakOf([80, 80, 80, 10, 10, 10, 10, 10, 10, 10, 20, 60, 20, 10, 10]), "2026-06-22");
+});
+
+test("出回りカレンダー: 移動平均は前後 1 週ずつ、両端は 2 週。1.5 倍ちょうどは旬に入れる", () => {
+  // 比 4,4,1×5,2 の 3 週平均は 4,3,2,1,1,1,1.33,1.5。最後の週は (1+2)/2 = 1.5 ちょうどで、新しい旬になる。
+  // 3 週で割ると 1 になり、0〜2 週目の旬の山（0 週目）に戻る
+  assert.equal(peakOf([40, 40, 10, 10, 10, 10, 10, 20]), "2026-05-25");
+  // 旬の最後の週が山（比 1×4,2,4 の 3 週平均は 1,1,1,1.33,2.33,3）
+  assert.equal(peakOf([10, 10, 10, 10, 20, 40]), "2026-05-11");
+  // 3 週目だけ 2 倍の品目は、2〜4 週目の平均が 4/3 で 1.5 に届かない。全期間でいちばん高い週のうち新しい週
+  assert.equal(peakOf([10, 10, 20, 10, 10]), "2026-04-27");
+});
+
+test("出回りカレンダー: 直近の山の新しい順、同じ週なら入荷量の多い順に並べる", () => {
   const rows = [
-    // 1 週だけ突き出た週（2 週目、前後との和は 80）より、3 週続く山（6〜8 週目、和は 120）を選ぶ
     // 入荷量の少ない品目を先に入れる（絞るときは、入れた順でなく入荷量の順に選ぶ）
-    ...at("early-small", [4, 4, 4, 1, 1, 1, 1]),
-    ...at("late", [10, 60, 10, 10, 10, 40, 40, 40, 10]),
-    ...at("early", [40, 40, 40, 10, 10, 10, 10]),
+    ...weekly("early-small", [4, 4, 4, 1, 1, 1, 1]),
+    // 1 週だけ突き出た週（2 週目）より、新しい旬（5〜9 週目、山は 7 週目）を選ぶ
+    ...weekly("late", [10, 60, 10, 10, 10, 40, 40, 40, 10]),
+    // 入荷量は late より多い（並びは入荷量でなく山で決まる）
+    ...weekly("early", [90, 90, 90, 10, 10, 10, 10]),
   ];
   const { items } = supplyCalendar(buildSeriesByItem(rows));
   assert.deepEqual(
     items.map((x) => [x.item, x.peakWeek]),
     [
+      ["late", "2026-05-18"],
       ["early", "2026-04-13"],
       ["early-small", "2026-04-13"],
-      ["late", "2026-05-18"],
     ]
   );
   const top2 = supplyCalendar(buildSeriesByItem(rows), { limit: 2 });
   assert.deepEqual(
     top2.items.map((x) => x.item),
-    ["early", "late"],
+    ["late", "early"],
     "入荷量の合計が多い 2 品目に絞ってから、山の順に並べる"
   );
   assert.equal(top2.itemCount, 3, "絞る前の品目の数");
-});
-
-test("出回りカレンダー: 山の 3 週は前後 1 週ずつ。和が同じなら早い週", () => {
-  // 比は 0.5, 1.5, 2.5, 0.5, 0.5, 2, 2, 0.5（中央値 20）。前後 1 週との和は 2 週目、3 週目、6 週目、7 週目で 4.5 の同点
-  const rows = [10, 30, 50, 10, 10, 40, 40, 10].map((q, i) => row(shiftYmd("2026-04-06", 7 * i), q, 100));
-  assert.equal(supplyCalendar(buildSeriesByItem(rows)).items[0].peakWeek, "2026-04-13");
 });
 
 test("出回りカレンダー: 週の範囲は、入荷量のある行の最初と最後。品目をまたいで決める", () => {

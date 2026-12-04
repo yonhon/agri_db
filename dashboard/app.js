@@ -1151,14 +1151,17 @@ import {
 
   // 出回りカレンダー（品目 × 週の入荷量）。表示期間によらず、読み込んだ全期間で描く（季節を見る図のため）。
   // 色は、その品目の取引のある週の中央値と比べた、1取引日あたりの入荷量。計算は analytics.js の supplyCalendar
-  // 凡例は index.html、色は styles.css の .supply-l0〜l3 と .supply-none にもある
+  // 多い側は青緑、少ない側は茶、ふだん並み（0.8〜1.25倍）は薄い灰色。赤と青は、ほかの図で価格への影響の向きに
+  // 使っているので避けた。境目は 1 倍を挟んで対数で対称（0.8 と 1.25、0.5 と 2）。取引のない週は塗らない。
+  // 凡例は index.html、色は styles.css の .supply-* にもある
   const SUPPLY_LEVELS = [
-    { min: 2, color: "#0a5a61" },
-    { min: 1, color: "#2b7f87" },
-    { min: 0.5, color: "#559fa5" },
-    { min: 0, color: "#84bfc2" },
+    { min: 2, color: "#0b6b72" },
+    { min: 1.25, color: "#6eaeb1" },
+    { min: 0.8, color: "#e6e7e6" },
+    { min: 0.5, color: "#c99a66" },
+    { min: 0, color: "#7a4a20" },
   ];
-  const SUPPLY_NONE_COLOR = "#eef2f2";
+  const SUPPLY_NONE_COLOR = "#ffffff";
   const SUPPLY_ROW_HEIGHT = 15;
 
   function supplyLevel(ratio) {

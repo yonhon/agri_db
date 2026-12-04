@@ -675,24 +675,28 @@ h2 {
 }
 
 /* 色は app.js の SUPPLY_LEVELS と同じ */
-.supply-l3 {
-  background: #0a5a61;
+.supply-more2 {
+  background: #0b6b72;
 }
 
-.supply-l2 {
-  background: #2b7f87;
+.supply-more {
+  background: #6eaeb1;
 }
 
-.supply-l1 {
-  background: #559fa5;
+.supply-usual {
+  background: #e6e7e6;
 }
 
-.supply-l0 {
-  background: #84bfc2;
+.supply-less {
+  background: #c99a66;
+}
+
+.supply-less2 {
+  background: #7a4a20;
 }
 
 .supply-chip .supply-none {
-  background: #eef2f2;
+  background: #ffffff;
   border: 1px solid var(--line);
 }
 

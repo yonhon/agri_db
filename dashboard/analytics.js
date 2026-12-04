@@ -300,31 +300,45 @@ export function weeklyLabel(quantityChangePct, priceChangePct) {
 // 週は月曜はじまり。各週の入荷量は 1 取引日あたり（祝日などで取引日数が変わっても揺れない）。
 // 色の元になる ratio は、その品目の「取引のある週の中央値」との比。品目ごとの量の違いを消し、季節の形だけを見る。
 // limit を渡すと、期間の入荷量の合計が多い品目から limit 個に絞る。
-// 品目は、入荷の山（3 週の移動平均がいちばん高い週）の早い順に並べる。docs/analyses.md の「品目どうしの関係」で、
-// 価格より入荷量のほうが季節の形がはっきり分かれた。
+// 品目は、直近の旬の山の新しい順（今が旬の品目が上）に並べる。旬は、ratio の 3 週の移動平均が peakRatio 以上の週が
+// 続く区間。そのうちいちばん新しい区間の、移動平均がいちばん高い週を山とする。peakRatio に届かない品目は、全期間で
+// いちばん高い週。山が 2 つある品目（データが 1 年に満たず、冬春の作物の旬が両端に分かれるなど）は、新しいほうで並ぶ。
+// docs/analyses.md の「品目どうしの関係」で、価格より入荷量のほうが季節の形がはっきり分かれた。
 
 export function weekStart(ymd) {
   const day = parseISODate(ymd).getUTCDay();
   return shiftYmd(ymd, -((day + 6) % 7));
 }
 
-function peakIndex(ratios) {
-  let best = -1;
-  let bestValue = -Infinity;
-  ratios.forEach((_, i) => {
-    let sum = 0;
-    for (let j = i - 1; j <= i + 1; j += 1) {
-      sum += ratios[j] || 0;
-    }
-    if (sum > bestValue) {
-      bestValue = sum;
-      best = i;
-    }
+// 前後 1 週との平均。期間の両端は 2 週の平均（最新の週を、まだない翌週で薄めない）
+function smoothRatios(ratios) {
+  return ratios.map((_, i) => {
+    const window = ratios.slice(Math.max(0, i - 1), i + 2);
+    return window.reduce((a, b) => a + b, 0) / window.length;
   });
+}
+
+// from から to まで（to を含む）で、いちばん高い週。同じ高さなら新しい週
+function argmaxLatest(values, from, to) {
+  let best = from;
+  for (let i = from; i <= to; i += 1) {
+    if (values[i] >= values[best]) best = i;
+  }
   return best;
 }
 
-export function supplyCalendar(seriesByItem, { minWeeks = 4, maxWeeks = 53, limit = Infinity } = {}) {
+function latestPeakIndex(ratios, peakRatio) {
+  const smooth = smoothRatios(ratios);
+  const end = smooth.findLastIndex((v) => v >= peakRatio);
+  if (end < 0) {
+    return argmaxLatest(smooth, 0, smooth.length - 1);
+  }
+  let start = end;
+  while (start > 0 && smooth[start - 1] >= peakRatio) start -= 1;
+  return argmaxLatest(smooth, start, end);
+}
+
+export function supplyCalendar(seriesByItem, { minWeeks = 4, maxWeeks = 53, limit = Infinity, peakRatio = 1.5 } = {}) {
   let first = null;
   let last = null;
   seriesByItem.forEach((series) => {
@@ -359,12 +373,15 @@ export function supplyCalendar(seriesByItem, { minWeeks = 4, maxWeeks = 53, limi
         ? { quantityPerDay: perDay[i], ratio: perDay[i] / base, price: weightedPrice(rows), days: rows.length }
         : null
     );
-    const peak = peakIndex(cells.map((c) => (c ? c.ratio : 0)));
+    const peak = latestPeakIndex(
+      cells.map((c) => (c ? c.ratio : 0)),
+      peakRatio
+    );
     items.push({ item, peakWeek: weeks[peak], cells, total: sumQuantity(byWeek.flat()) });
   });
   const kept = items.sort((a, b) => b.total - a.total).slice(0, limit);
   // 並べ替えは元の順を保つので、山が同じ週の品目は入荷量の多い順のまま
-  kept.sort((a, b) => a.peakWeek.localeCompare(b.peakWeek));
+  kept.sort((a, b) => b.peakWeek.localeCompare(a.peakWeek));
   return { weeks, items: kept, itemCount: items.length };
 }
 
