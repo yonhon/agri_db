@@ -277,17 +277,15 @@
           <button class="scale-btn" data-supply="all">すべて</button>
         </div>
         <p class="muted chart-note" aria-label="色の意味">
-          <span class="supply-chip"><i class="supply-less2"></i>半分未満</span>
-          <span class="supply-chip"><i class="supply-less"></i>少なめ</span>
+          <span class="supply-chip"><i class="supply-less"></i>少ない・取引なし</span>
           <span class="supply-chip"><i class="supply-usual"></i>ふだん並み</span>
           <span class="supply-chip"><i class="supply-more"></i>多め</span>
           <span class="supply-chip"><i class="supply-more2"></i>2倍以上</span>
-          <span class="supply-chip"><i class="supply-none"></i>取引なし</span>
         </p>
         <details class="muted chart-note chart-details">
           <summary>図の読み方</summary>
           <p>
-            1行が1品目、1マスが1週（月曜はじまり）です。色は、その週の1取引日あたりの入荷量を、その品目のふだん（取引のある週の中央値）と比べたものです。「少なめ」「多め」は0.8倍未満と1.25倍以上です。品目ごとの量の違いは消してあるので、量の多い品目も少ない品目も、旬の形だけを見比べられます。品目は、直近の旬の山が新しい順に並べています（上ほど今が旬）。旬は3週の移動平均がふだんの1.5倍以上の時期で、旬が2回ある品目は新しいほうで並びます。表示期間によらず、全期間を表示します。品目名かマスをタップすると、2軸グラフの対象品目が切り替わります。
+            1行が1品目、1マスが1週（月曜はじまり）です。色は、その週の1取引日あたりの入荷量を、その品目のふだん（取引のある週の中央値）と比べたものです。「少ない」は0.8倍未満、「ふだん並み」は0.8〜1.25倍、「多め」は1.25〜2倍です。品目ごとの量の違いは消してあるので、量の多い品目も少ない品目も、旬の形だけを見比べられます。品目は、直近の旬の山が新しい順に並べています（上ほど今が旬）。旬は3週の移動平均がふだんの1.5倍以上の時期で、旬が2回ある品目は新しいほうで並びます。表示期間によらず、全期間を表示します。品目名かマスをタップすると、2軸グラフの対象品目が切り替わります。
           </p>
         </details>
         <div id="supplyChart" class="chart chart-supply"></div>
