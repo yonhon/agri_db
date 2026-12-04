@@ -653,9 +653,47 @@ h2 {
   height: 420px;
 }
 
-.chart-unit {
+/* 出回りカレンダー。高さは品目の数から app.js が決める */
+.chart-supply {
   height: 640px;
   margin-top: 4px;
+}
+
+.supply-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0 10px 4px 0;
+  color: var(--text);
+}
+
+.supply-chip i {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+}
+
+/* 色は app.js の SUPPLY_LEVELS と同じ */
+.supply-l3 {
+  background: #0a5a61;
+}
+
+.supply-l2 {
+  background: #2b7f87;
+}
+
+.supply-l1 {
+  background: #559fa5;
+}
+
+.supply-l0 {
+  background: #84bfc2;
+}
+
+.supply-chip .supply-none {
+  background: #eef2f2;
+  border: 1px solid var(--line);
 }
 
 .section-subheading {

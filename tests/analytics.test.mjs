@@ -26,7 +26,9 @@ import {
   rollingSeries,
   shiftYmd,
   sumQuantity,
+  supplyCalendar,
   weeklyLabel,
+  weekStart,
   weightedPrice,
 } from "../dashboard/analytics.js";
 
@@ -355,4 +357,112 @@ test("品目名の照合: ひらがなをカタカナに、英字を小文字に
   assert.equal(normalizeName("ABC"), "abc");
   assert.deepEqual(nameKeys("玉葱"), ["玉葱", "タマネギ"]);
   assert.deepEqual(nameKeys("しまバナナ"), ["シマバナナ", "シマバナナ"]);
+});
+
+// 出回りカレンダー。2026-04-06 は月曜
+test("週のはじまり: 月曜はそのまま、日曜は 6 日前の月曜。月をまたぐ", () => {
+  assert.equal(weekStart("2026-04-06"), "2026-04-06");
+  assert.equal(weekStart("2026-04-12"), "2026-04-06");
+  assert.equal(weekStart("2026-04-13"), "2026-04-13");
+  assert.equal(weekStart("2026-05-01"), "2026-04-27");
+});
+
+test("出回りカレンダー: 週は最初から最後まで欠けなく並べ、取引のない週は null", () => {
+  const rows = [row("2026-04-07", 10, 100), row("2026-04-21", 10, 100), row("2026-04-28", 10, 100), row("2026-05-05", 10, 100)];
+  const { weeks, items } = supplyCalendar(buildSeriesByItem(rows));
+  assert.deepEqual(weeks, ["2026-04-06", "2026-04-13", "2026-04-20", "2026-04-27", "2026-05-04"]);
+  assert.equal(items.length, 1);
+  assert.equal(items[0].cells[1], null);
+  assert.equal(items[0].cells.filter(Boolean).length, 4);
+});
+
+test("出回りカレンダー: 入荷量は 1 取引日あたり、比は取引のある週の中央値と比べる。中値は入荷量加重", () => {
+  const rows = [
+    row("2026-04-06", 10, 100),
+    row("2026-04-07", 30, 200), // 1 週目: (10+30)/2 = 20、中値 (1000+6000)/40 = 175
+    row("2026-04-13", 40, 100), // 2 週目: 40
+    row("2026-04-20", 10, 100), // 3 週目: 10
+    row("2026-04-27", 60, 100), // 4 週目: 60。中央値は (20+40)/2 = 30
+    row("2026-04-28", 0, 500), // 入荷量 0 の行は数えない
+  ];
+  const [a] = supplyCalendar(buildSeriesByItem(rows)).items;
+  assert.deepEqual(
+    a.cells.map((c) => c.quantityPerDay),
+    [20, 40, 10, 60]
+  );
+  assert.deepEqual(
+    a.cells.map((c) => c.days),
+    [2, 1, 1, 1]
+  );
+  close(a.cells[0].ratio, 20 / 30);
+  close(a.cells[3].ratio, 2);
+  close(a.cells[0].price, 175);
+  assert.equal(a.total, 150);
+});
+
+test("出回りカレンダー: 取引のある週が minWeeks 以上の品目だけ。週の数は maxWeeks まで、新しい週を残す", () => {
+  const weeks = (n, item) => Array.from({ length: n }, (_, i) => row(shiftYmd("2026-04-06", 7 * i), 10, 100, item));
+  const series = buildSeriesByItem([...weeks(4, "A"), ...weeks(3, "B")]);
+  assert.deepEqual(
+    supplyCalendar(series).items.map((x) => x.item),
+    ["A"]
+  );
+  assert.deepEqual(
+    supplyCalendar(series, { minWeeks: 3 }).items.map((x) => x.item).sort(),
+    ["A", "B"]
+  );
+  const { weeks: kept, items } = supplyCalendar(series, { maxWeeks: 2 });
+  assert.deepEqual(kept, ["2026-04-20", "2026-04-27"]);
+  assert.equal(items.length, 0, "2 週に縮めると、どの品目も 4 週に満たない");
+  assert.deepEqual(supplyCalendar(new Map()), { weeks: [], items: [] });
+});
+
+test("出回りカレンダー: 山は 3 週の移動平均で決め、山の早い順、同じ週なら入荷量の多い順に並べる", () => {
+  const at = (item, quantities) => quantities.map((q, i) => (q ? row(shiftYmd("2026-04-06", 7 * i), q, 100, item) : null)).filter(Boolean);
+  const rows = [
+    // 1 週だけ突き出た週（2 週目、前後との和は 80）より、3 週続く山（6〜8 週目、和は 120）を選ぶ
+    // 入荷量の少ない品目を先に入れる（絞るときは、入れた順でなく入荷量の順に選ぶ）
+    ...at("early-small", [4, 4, 4, 1, 1, 1, 1]),
+    ...at("late", [10, 60, 10, 10, 10, 40, 40, 40, 10]),
+    ...at("early", [40, 40, 40, 10, 10, 10, 10]),
+  ];
+  const { items } = supplyCalendar(buildSeriesByItem(rows));
+  assert.deepEqual(
+    items.map((x) => [x.item, x.peakWeek]),
+    [
+      ["early", "2026-04-13"],
+      ["early-small", "2026-04-13"],
+      ["late", "2026-05-18"],
+    ]
+  );
+  const top2 = supplyCalendar(buildSeriesByItem(rows), { limit: 2 });
+  assert.deepEqual(
+    top2.items.map((x) => x.item),
+    ["early", "late"],
+    "入荷量の合計が多い 2 品目に絞ってから、山の順に並べる"
+  );
+  assert.equal(top2.itemCount, 3, "絞る前の品目の数");
+});
+
+test("出回りカレンダー: 山の 3 週は前後 1 週ずつ。和が同じなら早い週", () => {
+  // 比は 0.5, 1.5, 2.5, 0.5, 0.5, 2, 2, 0.5（中央値 20）。前後 1 週との和は 2 週目、3 週目、6 週目、7 週目で 4.5 の同点
+  const rows = [10, 30, 50, 10, 10, 40, 40, 10].map((q, i) => row(shiftYmd("2026-04-06", 7 * i), q, 100));
+  assert.equal(supplyCalendar(buildSeriesByItem(rows)).items[0].peakWeek, "2026-04-13");
+});
+
+test("出回りカレンダー: 週の範囲は、入荷量のある行の最初と最後。品目をまたいで決める", () => {
+  const rows = [
+    row("2026-03-30", 0, 100, "A"), // 入荷量 0 の行は範囲に入れない
+    ...[0, 1, 2, 3].map((i) => row(shiftYmd("2026-04-13", 7 * i), 10, 100, "A")),
+    row("2026-04-07", 10, 100, "B"), // A より早い日
+    row("2026-05-12", 10, 100, "B"), // A より遅い日
+  ];
+  assert.deepEqual(supplyCalendar(buildSeriesByItem(rows)).weeks, [
+    "2026-04-06",
+    "2026-04-13",
+    "2026-04-20",
+    "2026-04-27",
+    "2026-05-04",
+    "2026-05-11",
+  ]);
 });

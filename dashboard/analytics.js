@@ -296,6 +296,78 @@ export function weeklyLabel(quantityChangePct, priceChangePct) {
   return "出回り増・値下がり";
 }
 
+// ---- 出回りカレンダー: 品目 × 週の入荷量 ----
+// 週は月曜はじまり。各週の入荷量は 1 取引日あたり（祝日などで取引日数が変わっても揺れない）。
+// 色の元になる ratio は、その品目の「取引のある週の中央値」との比。品目ごとの量の違いを消し、季節の形だけを見る。
+// limit を渡すと、期間の入荷量の合計が多い品目から limit 個に絞る。
+// 品目は、入荷の山（3 週の移動平均がいちばん高い週）の早い順に並べる。docs/analyses.md の「品目どうしの関係」で、
+// 価格より入荷量のほうが季節の形がはっきり分かれた。
+
+export function weekStart(ymd) {
+  const day = parseISODate(ymd).getUTCDay();
+  return shiftYmd(ymd, -((day + 6) % 7));
+}
+
+function peakIndex(ratios) {
+  let best = -1;
+  let bestValue = -Infinity;
+  ratios.forEach((_, i) => {
+    let sum = 0;
+    for (let j = i - 1; j <= i + 1; j += 1) {
+      sum += ratios[j] || 0;
+    }
+    if (sum > bestValue) {
+      bestValue = sum;
+      best = i;
+    }
+  });
+  return best;
+}
+
+export function supplyCalendar(seriesByItem, { minWeeks = 4, maxWeeks = 53, limit = Infinity } = {}) {
+  let first = null;
+  let last = null;
+  seriesByItem.forEach((series) => {
+    series.forEach((r) => {
+      if (!isPositive(r.quantity)) return;
+      if (!first || r.sale_date < first) first = r.sale_date;
+      if (!last || r.sale_date > last) last = r.sale_date;
+    });
+  });
+  if (!last) {
+    return { weeks: [], items: [] };
+  }
+  const weeks = [];
+  for (let w = weekStart(last); w >= weekStart(first) && weeks.length < maxWeeks; w = shiftYmd(w, -7)) {
+    weeks.unshift(w);
+  }
+  const index = new Map(weeks.map((w, i) => [w, i]));
+
+  const items = [];
+  seriesByItem.forEach((series, item) => {
+    const byWeek = weeks.map(() => []);
+    series.forEach((r) => {
+      const i = index.get(weekStart(r.sale_date));
+      if (i !== undefined && isPositive(r.quantity)) byWeek[i].push(r);
+    });
+    const perDay = byWeek.map((rows) => (rows.length ? sumQuantity(rows) / rows.length : null));
+    const traded = perDay.filter((v) => v !== null);
+    if (traded.length < minWeeks) return;
+    const base = median(traded);
+    const cells = byWeek.map((rows, i) =>
+      rows.length
+        ? { quantityPerDay: perDay[i], ratio: perDay[i] / base, price: weightedPrice(rows), days: rows.length }
+        : null
+    );
+    const peak = peakIndex(cells.map((c) => (c ? c.ratio : 0)));
+    items.push({ item, peakWeek: weeks[peak], cells, total: sumQuantity(byWeek.flat()) });
+  });
+  const kept = items.sort((a, b) => b.total - a.total).slice(0, limit);
+  // 並べ替えは元の順を保つので、山が同じ週の品目は入荷量の多い順のまま
+  kept.sort((a, b) => a.peakWeek.localeCompare(b.peakWeek));
+  return { weeks, items: kept, itemCount: items.length };
+}
+
 // 品目の並び替え・検索用の読み（漢字表記のみ）。長い語から順に置換するため、
 // 「島バナナ」のような複合名は「島」+「バナナ」として読める。
 // ここにない漢字を含む品目は候補リストの末尾に並ぶので、見つけたら追記する。

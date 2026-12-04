@@ -9,6 +9,7 @@ import {
   makeScaler,
   periodRange,
   phaseTrack,
+  supplyCalendar,
   actualTime,
   itemReading,
   normalizeName,
@@ -33,14 +34,16 @@ import {
   const corrFocusItemEl = document.getElementById("corrFocusItem");
   const corrSectionEl = document.getElementById("corrSection");
   const corrMetaLabelEl = document.getElementById("corrMetaLabel");
-  const unitPriceMetaLabelEl = document.getElementById("unitPriceMetaLabel");
+  const supplyMetaLabelEl = document.getElementById("supplyMetaLabel");
+  const supplyChartEl = document.getElementById("supplyChart");
+  const supplyButtons = Array.from(document.querySelectorAll("[data-supply]"));
   const weeklyMapMetaLabelEl = document.getElementById("weeklyMapMetaLabel");
   const weeklyMapNoticeEl = document.getElementById("weeklyMapNotice");
   const qtyPhaseMetaLabelEl = document.getElementById("qtyPhaseMetaLabel");
   const qtyPhaseNoticeEl = document.getElementById("qtyPhaseNotice");
   const phaseMetaLabelEl = document.getElementById("phaseMetaLabel");
   const phaseNoticeEl = document.getElementById("phaseNotice");
-  const scaleButtons = Array.from(document.querySelectorAll(".scale-btn"));
+  const scaleButtons = Array.from(document.querySelectorAll(".scale-btn[data-scale]"));
   const corrTopPairsBodyEl = document.getElementById("corrTopPairsBody");
   const corrBottomPairsBodyEl = document.getElementById("corrBottomPairsBody");
   const corrFocusRankingBodyEl = document.getElementById("corrFocusRankingBody");
@@ -57,6 +60,8 @@ import {
     corrFocusItem: "",
     // 軌跡・相平面図の正規化: "ratio" = 中央値比（対数軸） / "z" = 頑健なZスコア
     phaseScale: "ratio",
+    // 出回りカレンダーに全品目を出すか（false なら入荷量の多い config.supplyCalendarTopItems 品目）
+    supplyAll: false,
     // 直近の行だけで描画し、古い行を取得している間 true
     loadingOlder: false,
     analyticsClient: null,
@@ -75,7 +80,7 @@ import {
   const weeklyMapChart = echarts.init(document.getElementById("weeklyMapChart"));
   const qtyPhaseChart = echarts.init(document.getElementById("qtyPhaseChart"));
   const phaseChart = echarts.init(document.getElementById("phaseChart"));
-  const unitPriceChart = echarts.init(document.getElementById("unitPriceChart"));
+  const supplyChart = echarts.init(supplyChartEl);
   const VISITOR_ID_KEY = "agri_dashboard_visitor_id";
   const SELECTOR_PREFS_KEY = "agri_dashboard_selector_prefs_v1";
 
@@ -283,6 +288,9 @@ import {
       if (typeof parsed.corrFocusItem === "string") {
         state.corrFocusItem = parsed.corrFocusItem;
       }
+      if (typeof parsed.supplyAll === "boolean") {
+        state.supplyAll = parsed.supplyAll;
+      }
       if (parsed.phaseScale === "ratio" || parsed.phaseScale === "z") {
         state.phaseScale = parsed.phaseScale;
       }
@@ -305,6 +313,7 @@ import {
           corrFocusItem: state.corrFocusItem,
           periodDays: state.periodDays,
           phaseScale: state.phaseScale,
+          supplyAll: state.supplyAll,
         })
       );
     } catch (_) {
@@ -1140,160 +1149,116 @@ import {
     });
   }
 
-  function renderUnitPriceLollipop(periodRows) {
-    const latestDate = getLatestDate(periodRows);
-    if (!latestDate) {
-      unitPriceMetaLabelEl.textContent = "表示データがありません。";
-      unitPriceChart.setOption(
-        {
-          animationDuration: 300,
-          title: {
-            text: "表示できるデータがありません。",
-            left: "center",
-            top: "middle",
-            textStyle: { color: "#56696c", fontSize: 14, fontWeight: 500 },
-          },
-        },
-        true
-      );
-      return;
-    }
+  // 出回りカレンダー（品目 × 週の入荷量）。表示期間によらず、読み込んだ全期間で描く（季節を見る図のため）。
+  // 色は、その品目の取引のある週の中央値と比べた、1取引日あたりの入荷量。計算は analytics.js の supplyCalendar
+  // 凡例は index.html、色は styles.css の .supply-l0〜l3 と .supply-none にもある
+  const SUPPLY_LEVELS = [
+    { min: 2, color: "#0a5a61" },
+    { min: 1, color: "#2b7f87" },
+    { min: 0.5, color: "#559fa5" },
+    { min: 0, color: "#84bfc2" },
+  ];
+  const SUPPLY_NONE_COLOR = "#eef2f2";
+  const SUPPLY_ROW_HEIGHT = 15;
 
-    const latest = parseISODate(latestDate);
-    const windowStartDate = new Date(latest);
-    windowStartDate.setUTCDate(windowStartDate.getUTCDate() - 6);
-    const windowStart = windowStartDate.toISOString().slice(0, 10);
+  function supplyLevel(ratio) {
+    return SUPPLY_LEVELS.findIndex((l) => ratio >= l.min);
+  }
 
-    const windowRows = periodRows.filter(
-      (r) =>
-        r.sale_date >= windowStart &&
-        r.sale_date <= latestDate &&
-        Number.isFinite(r.avg_price) &&
-        Number.isFinite(r.quantity) &&
-        (r.quantity || 0) > 0
-    );
+  function fmtMonthDay(ymd) {
+    const d = parseISODate(ymd);
+    return `${d.getUTCMonth() + 1}/${d.getUTCDate()}`;
+  }
 
-    const aggByItem = new Map();
-    windowRows.forEach((r) => {
-      const key = r.item_name;
-      if (!aggByItem.has(key)) {
-        aggByItem.set(key, { weightedSum: 0, qtySum: 0 });
-      }
-      const acc = aggByItem.get(key);
-      const qty = r.quantity || 0;
-      const price = r.avg_price || 0;
-      acc.weightedSum += price * qty;
-      acc.qtySum += qty;
+  function renderSupplyCalendar() {
+    const topItems = Number(config.supplyCalendarTopItems) || 50;
+    const { weeks, items, itemCount } = supplyCalendar(state.seriesByItem || new Map(), {
+      limit: state.supplyAll ? Infinity : topItems,
     });
-
-    const weightedRows = Array.from(aggByItem.entries())
-      .map(([item_name, acc]) => ({
-        item_name,
-        weighted_avg_price: acc.qtySum > 0 ? acc.weightedSum / acc.qtySum : null,
-        total_quantity: acc.qtySum,
-      }))
-      .filter((r) => Number.isFinite(r.weighted_avg_price))
-      .sort((a, b) => (b.weighted_avg_price || 0) - (a.weighted_avg_price || 0));
-
-    if (!weightedRows.length) {
-      unitPriceMetaLabelEl.textContent = `対象期間: ${windowStart}〜${latestDate} | 販売価格中値の加重平均データがありません。`;
-      unitPriceChart.setOption(
-        {
-          animationDuration: 300,
-          title: {
-            text: "販売価格中値の7日加重平均データがありません。",
-            left: "center",
-            top: "middle",
-            textStyle: { color: "#56696c", fontSize: 14, fontWeight: 500 },
-          },
-        },
-        true
-      );
+    if (!items.length) {
+      supplyMetaLabelEl.textContent = "表示データがありません。";
+      supplyChartEl.style.height = "";
+      supplyChart.resize();
+      renderEmptyChart(supplyChart, "表示できるデータがありません。");
       return;
     }
+    supplyMetaLabelEl.textContent = `${fmtMonthDay(weeks[0])}の週〜${fmtMonthDay(weeks[weeks.length - 1])}の週（${weeks.length}週）| ${items.length < itemCount ? `入荷量の多い${items.length}品目（全${itemCount}品目）` : `${itemCount}品目`} | 表示期間によらず全期間${state.loadingOlder ? "（過去のデータを読み込み中）" : ""}`;
 
-    const prices = weightedRows.map((r) => r.weighted_avg_price || 0);
-    const maxPrice = Math.max(...prices);
-    const axisMax = maxPrice > 0 ? maxPrice * 1.08 : 1;
-    const medianPrice = median(prices);
-    const q75 = quantile(prices, 0.75);
-    const q25 = quantile(prices, 0.25);
+    const grid = { left: 118, right: 12, top: 28, bottom: 12 };
+    supplyChartEl.style.height = `${grid.top + grid.bottom + items.length * SUPPLY_ROW_HEIGHT}px`;
+    supplyChart.resize();
 
-    unitPriceMetaLabelEl.textContent = `対象期間: ${windowStart}〜${latestDate} | 品目数: ${weightedRows.length} | 中央値: ${fmtPrice(medianPrice)}`;
+    const data = [];
+    items.forEach((it, y) => {
+      it.cells.forEach((c, x) => {
+        data.push({ value: [x, y, c ? supplyLevel(c.ratio) : -1], item: it.item, week: weeks[x], cell: c });
+      });
+    });
+    const focus = state.focusItem;
 
-    const yItems = weightedRows.map((r) => r.item_name);
-    const values = weightedRows.map((r) => r.weighted_avg_price || 0);
-    const initialVisibleCount = Math.min(26, weightedRows.length);
-    const endValue = Math.max(0, initialVisibleCount - 1);
-
-    unitPriceChart.setOption(
+    supplyChart.setOption(
       {
-        animationDuration: 400,
+        animation: false,
         tooltip: {
           ...TOOLTIP_BASE,
           trigger: "item",
           formatter: (p) => {
-            const idx = p.dataIndex;
-            const row = weightedRows[idx];
-            return `${row.item_name}<br/>販売価格中値（7日加重平均）: ${fmtPrice(row.weighted_avg_price)}<br/>7日累計入荷量: ${(row.total_quantity || 0).toLocaleString("ja-JP")}`;
+            const d = p.data;
+            const head = `${d.item}<br/>${fmtMonthDay(d.week)}〜${fmtMonthDay(shiftYmd(d.week, 6))}`;
+            if (!d.cell) {
+              return `${head}<br/>取引なし`;
+            }
+            const c = d.cell;
+            return `${head}<br/>入荷量: ${Math.round(c.quantityPerDay).toLocaleString("ja-JP")}kg/取引日（ふだんの${c.ratio.toFixed(1)}倍）<br/>販売価格中値: ${fmtPrice(c.price)}<br/>取引日: ${c.days}日`;
           },
         },
-        grid: { left: 130, right: 48, top: 14, bottom: 58 },
+        grid,
         xAxis: {
-          type: "value",
-          min: 0,
-          max: axisMax,
-          axisLabel: { color: "#4f6164", formatter: (v) => `${Math.round(v).toLocaleString("ja-JP")}円` },
-          splitLine: { lineStyle: { color: "#e6eded" } },
+          type: "category",
+          position: "top",
+          data: weeks,
+          axisTick: { show: false },
+          axisLine: { show: false },
+          axisLabel: {
+            color: "#4f6164",
+            fontSize: 11,
+            // 月の最初の週にだけ月を出す
+            interval: 0,
+            formatter: (w) => (parseISODate(w).getUTCDate() <= 7 ? `${parseISODate(w).getUTCMonth() + 1}月` : ""),
+          },
         },
         yAxis: {
           type: "category",
           inverse: true,
-          data: yItems,
-          axisLabel: { color: "#2c3e41", fontSize: 11 },
+          data: items.map((it) => it.item),
           axisTick: { show: false },
+          axisLine: { show: false },
+          axisLabel: {
+            fontSize: 11,
+            color: "#2c3e41",
+            width: 108,
+            overflow: "truncate",
+            formatter: (name) => (name === focus ? `{focus|${name}}` : name),
+            rich: { focus: { color: "#0b6b72", fontWeight: 700, fontSize: 11 } },
+          },
         },
-        dataZoom: [
-          {
-            type: "inside",
-            yAxisIndex: 0,
-            startValue: 0,
-            endValue,
-            zoomOnMouseWheel: true,
-            moveOnMouseMove: true,
-          },
-          {
-            type: "slider",
-            yAxisIndex: 0,
-            right: 10,
-            width: 10,
-            top: 22,
-            bottom: 64,
-            startValue: 0,
-            endValue,
-          },
-        ],
+        visualMap: {
+          show: false,
+          type: "piecewise",
+          dimension: 2,
+          pieces: [
+            { value: -1, color: SUPPLY_NONE_COLOR },
+            ...SUPPLY_LEVELS.map((l, i) => ({ value: i, color: l.color })),
+          ],
+        },
         series: [
           {
-            type: "bar",
-            data: values,
-            barWidth: 3,
-            itemStyle: { color: "#9ccdcd" },
-            emphasis: { disabled: true },
-            markLine: {
-              symbol: "none",
-              label: { show: false },
-              lineStyle: { color: "#93a4a5", type: "dashed", width: 1 },
-              data: [{ xAxis: q25 }, { xAxis: medianPrice }, { xAxis: q75 }],
-            },
-            z: 1,
-          },
-          {
-            type: "scatter",
-            data: values,
-            symbolSize: 9,
-            itemStyle: { color: "#d06f3b", borderColor: "#fff", borderWidth: 1.2 },
-            z: 3,
+            type: "heatmap",
+            data,
+            // 既定ではマスが多いと数回に分けて描き、途中で止まって見えることがある
+            progressive: 0,
+            itemStyle: { borderColor: "#fff", borderWidth: 1 },
+            emphasis: { itemStyle: { borderColor: "#13262a", borderWidth: 1.5 } },
           },
         ],
       },
@@ -1839,6 +1804,7 @@ import {
     renderComboChart(state.periodRows);
     renderWeeklyMap();
     renderPhaseCharts();
+    renderSupplyCalendar();
   }
 
   function renderAll() {
@@ -1853,7 +1819,7 @@ import {
     if (!corrSectionEl.hidden) {
       renderCorrelationTables(periodRows);
     }
-    renderUnitPriceLollipop(periodRows);
+    renderSupplyCalendar();
     setStatus(
       `表示期間: ${periodLabel(state.periodDays)} | データ件数: ${periodRows.length}${state.loadingOlder ? " | 過去のデータを読み込み中..." : ""}`
     );
@@ -1923,11 +1889,30 @@ import {
       }
     });
 
+    supplyChart.on("click", (params) => {
+      if (params.data && params.data.item) {
+        setFocusItem(params.data.item);
+      }
+    });
+
     [phaseChart, qtyPhaseChart].forEach((chart) => {
       chart.on("click", (params) => {
         if (params.data && params.data.item) {
           setFocusItem(params.data.item);
         }
+      });
+    });
+
+    const syncSupplyButtons = () => {
+      supplyButtons.forEach((b) => b.classList.toggle("is-active", (b.dataset.supply === "all") === state.supplyAll));
+    };
+    syncSupplyButtons();
+    supplyButtons.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.supplyAll = btn.dataset.supply === "all";
+        syncSupplyButtons();
+        saveSelectorPrefs();
+        renderSupplyCalendar();
       });
     });
 
@@ -1958,7 +1943,7 @@ import {
       weeklyMapChart.resize();
       qtyPhaseChart.resize();
       phaseChart.resize();
-      unitPriceChart.resize();
+      supplyChart.resize();
     });
   }
 

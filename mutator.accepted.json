@@ -3,9 +3,17 @@
     "reason": "等価: sumQuantity は正の入荷量だけを足すので、合計が 0 なら加重平均の行もなく、weightedPrice は null になる。入荷量の条件で外れる品目は、中値の条件（pRecent == null、pPrior == null）でも必ず外れる",
     "where": "dashboard/analytics.js:111:11 qRecent > 0 -> qRecent >= 0"
   },
+  "16tfc819teu": {
+    "reason": "等価: r.sale_date と first が同じ日なら、first に同じ値を入れ直すだけ",
+    "where": "dashboard/analytics.js:333:21 r.sale_date < first -> r.sale_date <= first"
+  },
   "1co7ydx036g": {
     "reason": "等価: 本日の行が系列の先頭（idx が 0）なら series[-1] は undefined で、前の行がないのと同じく前日比と前日は null になる",
     "where": "dashboard/analytics.js:83:18 idx > 0 -> true"
+  },
+  "1ft3mb2zyfd": {
+    "reason": "等価: r.sale_date と last が同じ日なら、last に同じ値を入れ直すだけ",
+    "where": "dashboard/analytics.js:334:20 r.sale_date > last -> r.sale_date >= last"
   },
   "1k8impcl79x": {
     "reason": "等価: 本日の行が系列の先頭（idx が 0）なら series[-1] は undefined で、前の行がないのと同じく前日比と前日は null になる",
@@ -38,6 +46,10 @@
   "8p5svlyjok": {
     "reason": "等価: sumQuantity は正の入荷量だけを足すので、合計が 0 なら加重平均の行もなく、weightedPrice は null になる。入荷量の条件で外れる品目は、中値の条件（pRecent == null、pPrior == null）でも必ず外れる",
     "where": "dashboard/analytics.js:111:9 !(qRecent > 0) || !(qPrior > 0) -> (!(qRecent > 0) && !(qPrior > 0))"
+  },
+  "kmfsp3x8vc": {
+    "reason": "等価: peakIndex は ratios が空でないときだけ呼ばれ（取引のある週が minWeeks 以上）、最初の週で sum > -Infinity が必ず成り立って best が書き換わるので、初期値は結果に出ない",
+    "where": "dashboard/analytics.js:312:14 -1 -> +1"
   },
   "lin3nmnv95": {
     "reason": "等価: sumQuantity は正の入荷量だけを足すので、合計が 0 なら加重平均の行もなく、weightedPrice は null になる。入荷量の条件で外れる品目は、中値の条件（pRecent == null、pPrior == null）でも必ず外れる",
