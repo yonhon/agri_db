@@ -480,3 +480,36 @@ test("出回りカレンダー: 週の範囲は、入荷量のある行の最初
     "2026-05-11",
   ]);
 });
+
+// 比を 10 倍して週ごとの入荷量にする（中央値が 1 になるよう、1 の週を半分より多くする）
+const peakWith = (ratios, options) =>
+  supplyCalendar(buildSeriesByItem(weekly("A", ratios.map((r) => r * 10))), options).items[0].peakWeek;
+
+test("出回りカレンダー: minSeasonWeeks 週に満たない旬は飛ばす。ちょうどの長さは旬", () => {
+  // 比 4×4, 1×7, 4, 1×5 の 3 週平均は 4,4,4,3,2,1,…,1,2,2,2,1,… 旬は 0〜4 週目（5 週）と 10〜12 週目（3 週）
+  const ratios = [4, 4, 4, 4, 1, 1, 1, 1, 1, 1, 1, 4, 1, 1, 1, 1, 1];
+  assert.equal(peakWith(ratios, { minSeasonWeeks: 4 }), "2026-04-20", "3 週の旬を飛ばし、0〜4 週目の山（4 が並ぶうち新しい 2 週目）");
+  assert.equal(peakWith(ratios, { minSeasonWeeks: 3 }), "2026-06-29", "3 週ちょうどの旬は数える");
+  assert.equal(peakWith(ratios), "2026-06-29", "既定では短い旬も数える");
+  // 11 週目の 3 週平均は (1+1+2.5)/3 = 1.5 ちょうどで、旬の始まりに入れる。11〜14 週目でちょうど 4 週の旬になり、山は 13 週目
+  const edge = [4, 4, 4, 4, 1, 1, 1, 1, 1, 1, 1, 1, 2.5, 2, 2, 1, 1, 1, 1, 1, 1];
+  assert.equal(peakWith(edge, { minSeasonWeeks: 4 }), "2026-07-06");
+});
+
+test("出回りカレンダー: 最新の週まで続く旬は、短くても数える。旬がなければ全期間でいちばん高い週", () => {
+  // 最後の 2 週の 3 週平均は 2 と 2.5（両端は 2 週の平均）
+  assert.equal(peakWith([4, 4, 4, 4, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 4], { minSeasonWeeks: 4 }), "2026-07-13");
+  // 1〜3 週目の旬（3 週）は短く、最新の週にも届かない。全期間でいちばん高い週（2 が並ぶうち新しい 3 週目）
+  assert.equal(peakWith([1, 1, 4, 1, 1, 1, 1], { minSeasonWeeks: 4 }), "2026-04-27");
+});
+
+test("出回りカレンダー: 色に使う smoothRatio は前後 1 週との平均。取引のない週は 0 として平均し、マスは null", () => {
+  // 取引のある週は 10, 20, 40, 10。中央値 15 で、比は 2/3, 4/3, （なし）, 8/3, 2/3
+  const [a] = supplyCalendar(buildSeriesByItem(weekly("A", [10, 20, 0, 40, 10]))).items;
+  assert.equal(a.cells[2], null);
+  close(a.cells[0].smoothRatio, 1, "最初の週は 2 週の平均");
+  close(a.cells[1].smoothRatio, 2 / 3);
+  close(a.cells[3].smoothRatio, 10 / 9);
+  close(a.cells[4].smoothRatio, 5 / 3, "最後の週は 2 週の平均");
+  close(a.cells[1].ratio, 4 / 3, "ratio はその週の値のまま");
+});

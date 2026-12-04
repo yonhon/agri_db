@@ -11,17 +11,9 @@
     "reason": "等価: 本日の行が系列の先頭（idx が 0）なら series[-1] は undefined で、前の行がないのと同じく前日比と前日は null になる",
     "where": "dashboard/analytics.js:83:18 idx > 0 -> true"
   },
-  "1crtljusfe3": {
-    "reason": "等価: 区間の始まりの、ちょうど peakRatio の週を外しても、区間の残りの週は peakRatio 以上なので、その週だけが最大になることはない（同じ高さなら新しい週を選ぶ）",
-    "where": "dashboard/analytics.js:337:23 smooth[start - 1] >= peakRatio -> smooth[start - 1] > peakRatio"
-  },
   "1ft3mb2zyfd": {
     "reason": "等価: r.sale_date と last が同じ日なら、last に同じ値を入れ直すだけ",
     "where": "dashboard/analytics.js:334:20 r.sale_date > last -> r.sale_date >= last"
-  },
-  "1jc7vf7yfe5": {
-    "reason": "等価: start が 0 になると smooth[-1] は undefined で、undefined >= peakRatio は false なのでループが止まる",
-    "where": "dashboard/analytics.js:337:10 start > 0 -> start >= 0"
   },
   "1k8impcl79x": {
     "reason": "等価: 本日の行が系列の先頭（idx が 0）なら series[-1] は undefined で、前の行がないのと同じく前日比と前日は null になる",
@@ -47,32 +39,36 @@
     "reason": "等価: makeScaler は mode が \"ratio\" のときだけ比にし、それ以外は Z スコアにする。\"\" も Z スコアになる",
     "where": "dashboard/analytics.js:191:29 \"z\" -> \"\""
   },
+  "2ap3aaashcu": {
+    "reason": "等価: start が 0 になると smooth[-1] は undefined で、undefined >= peakRatio は false なのでループが止まる",
+    "where": "dashboard/analytics.js:342:12 start > 0 -> true"
+  },
   "2c3dgw46ay4": {
     "reason": "等価: sumQuantity は正の入荷量だけを足すので、合計が 0 なら加重平均の行もなく、weightedPrice は null になる。入荷量の条件で外れる品目は、中値の条件（pRecent == null、pPrior == null）でも必ず外れる",
     "where": "dashboard/analytics.js:111:29 qPrior > 0 -> qPrior >= 0"
-  },
-  "2djp4n4fjmb": {
-    "reason": "等価: end が 0 のとき（最初の週だけが旬）、旬の山は 0 週目。全期間でいちばん高い週を選んでも、旬でない週の平均は 1.5 未満で、0 週目（1.5 以上）より低いので、同じ 0 週目になる",
-    "where": "dashboard/analytics.js:333:7 end < 0 -> end <= 0"
   },
   "8p5svlyjok": {
     "reason": "等価: sumQuantity は正の入荷量だけを足すので、合計が 0 なら加重平均の行もなく、weightedPrice は null になる。入荷量の条件で外れる品目は、中値の条件（pRecent == null、pPrior == null）でも必ず外れる",
     "where": "dashboard/analytics.js:111:9 !(qRecent > 0) || !(qPrior > 0) -> (!(qRecent > 0) && !(qPrior > 0))"
   },
+  "iytrq8qkt7": {
+    "reason": "等価: end が 0 まで来て 0 週目が旬のとき、旬は 0 週目だけ。数える長さなら山は 0 週目。数えない長さなら、元の処理も全期間でいちばん高い週に進む。数える場合、それより新しい週は旬でなく peakRatio 未満なので、全期間でいちばん高い週も 0 週目になる",
+    "where": "dashboard/analytics.js:336:10 end >= 0 -> end > 0"
+  },
   "lin3nmnv95": {
     "reason": "等価: sumQuantity は正の入荷量だけを足すので、合計が 0 なら加重平均の行もなく、weightedPrice は null になる。入荷量の条件で外れる品目は、中値の条件（pRecent == null、pPrior == null）でも必ず外れる",
     "where": "dashboard/analytics.js:111:29 qPrior > 0 -> true"
+  },
+  "ljwqhx0r88": {
+    "reason": "等価: 配列の外の値は undefined で、undefined >= 数 は false なので、best は配列の中から動かない",
+    "where": "dashboard/analytics.js:348:34 smooth.length - 1 -> smooth.length + 1"
   },
   "nl205tscba": {
     "reason": "等価: g が付いているので、空白の並びを 1 つずつ消しても、まとめて消しても結果は同じ",
     "where": "dashboard/analytics.js:336:14 /\\s+/g -> /\\s/g"
   },
-  "oozi80x5j0": {
+  "nqv40o69kf": {
     "reason": "等価: start が 0 になると smooth[-1] は undefined で、undefined >= peakRatio は false なのでループが止まる",
-    "where": "dashboard/analytics.js:337:10 start > 0 -> true"
-  },
-  "qyh1t6mvhu": {
-    "reason": "等価: 配列の外の値は undefined で、undefined >= 数 は false なので、best は配列の中から動かない",
-    "where": "dashboard/analytics.js:334:36 smooth.length - 1 -> smooth.length + 1"
+    "where": "dashboard/analytics.js:342:12 start > 0 -> start >= 0"
   }
 }

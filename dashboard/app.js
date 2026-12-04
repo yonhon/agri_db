@@ -1150,7 +1150,7 @@ import {
   }
 
   // 出回りカレンダー（品目 × 週の入荷量）。表示期間によらず、読み込んだ全期間で描く（季節を見る図のため）。
-  // 色は、その品目の取引のある週の中央値と比べた、1取引日あたりの入荷量。計算は analytics.js の supplyCalendar
+  // 色は、その品目の取引のある週の中央値と比べた、1取引日あたりの入荷量の、前後の週との平均。計算は analytics.js の supplyCalendar
   // オレンジ 1 色の濃淡。多いほど濃く、ふだんより少ない週（0.8倍未満）と取引のない週は白。
   // ふだん並み（0.8〜1.25倍）を 1 段にまとめ、1 倍の前後を行き来する品目がまだらにならないようにした。
   // 2 色（茶と青緑）は、まだらでごちゃついた。青系は、濃いと悪い意味に読まれるおそれがある。
@@ -1177,6 +1177,7 @@ import {
     const topItems = Number(config.supplyCalendarTopItems) || 50;
     const { weeks, items, itemCount } = supplyCalendar(state.seriesByItem || new Map(), {
       limit: state.supplyAll ? Infinity : topItems,
+      minSeasonWeeks: Number(config.supplyCalendarMinSeasonWeeks) || 1,
     });
     if (!items.length) {
       supplyMetaLabelEl.textContent = "表示データがありません。";
@@ -1194,7 +1195,8 @@ import {
     const data = [];
     items.forEach((it, y) => {
       it.cells.forEach((c, x) => {
-        data.push({ value: [x, y, c ? supplyLevel(c.ratio) : -1], item: it.item, week: weeks[x], cell: c });
+        // 色は前後の週との平均（週ごとの揺れでまだらにならないように）。取引のない週は塗らない
+        data.push({ value: [x, y, c ? supplyLevel(c.smoothRatio) : -1], item: it.item, week: weeks[x], cell: c });
       });
     });
     const focus = state.focusItem;
@@ -1212,7 +1214,7 @@ import {
               return `${head}<br/>取引なし`;
             }
             const c = d.cell;
-            return `${head}<br/>入荷量: ${Math.round(c.quantityPerDay).toLocaleString("ja-JP")}kg/取引日（ふだんの${c.ratio.toFixed(1)}倍）<br/>販売価格中値: ${fmtPrice(c.price)}<br/>取引日: ${c.days}日`;
+            return `${head}<br/>入荷量: ${Math.round(c.quantityPerDay).toLocaleString("ja-JP")}kg/取引日（ふだんの${c.ratio.toFixed(1)}倍、前後の週との平均${c.smoothRatio.toFixed(1)}倍）<br/>販売価格中値: ${fmtPrice(c.price)}<br/>取引日: ${c.days}日`;
           },
         },
         grid,

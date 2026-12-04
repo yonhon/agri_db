@@ -298,11 +298,13 @@ export function weeklyLabel(quantityChangePct, priceChangePct) {
 
 // ---- 出回りカレンダー: 品目 × 週の入荷量 ----
 // 週は月曜はじまり。各週の入荷量は 1 取引日あたり（祝日などで取引日数が変わっても揺れない）。
-// 色の元になる ratio は、その品目の「取引のある週の中央値」との比。品目ごとの量の違いを消し、季節の形だけを見る。
+// ratio は、その品目の「取引のある週の中央値」との比。品目ごとの量の違いを消し、季節の形だけを見る。
+// smoothRatio は ratio の前後 1 週との平均（両端は 2 週、取引のない週は 0）で、色に使う。
 // limit を渡すと、期間の入荷量の合計が多い品目から limit 個に絞る。
-// 品目は、直近の旬の山の新しい順（今が旬の品目が上）に並べる。旬は、ratio の 3 週の移動平均が peakRatio 以上の週が
-// 続く区間。そのうちいちばん新しい区間の、移動平均がいちばん高い週を山とする。peakRatio に届かない品目は、全期間で
-// いちばん高い週。山が 2 つある品目（データが 1 年に満たず、冬春の作物の旬が両端に分かれるなど）は、新しいほうで並ぶ。
+// 品目は、直近の旬の山の新しい順（今が旬の品目が上）に並べる。旬は、smoothRatio が peakRatio 以上の週が
+// minSeasonWeeks 週以上続く区間（最新の週まで続く区間は短くてもよい）。そのうちいちばん新しい区間の、smoothRatio が
+// いちばん高い週を山とする。旬のない品目は、全期間でいちばん高い週。
+// 山が 2 つある品目（データが 1 年に満たず、冬春の作物の旬が両端に分かれるなど）は、新しいほうで並ぶ。
 // docs/analyses.md の「品目どうしの関係」で、価格より入荷量のほうが季節の形がはっきり分かれた。
 
 export function weekStart(ymd) {
@@ -327,18 +329,27 @@ function argmaxLatest(values, from, to) {
   return best;
 }
 
-function latestPeakIndex(ratios, peakRatio) {
-  const smooth = smoothRatios(ratios);
-  const end = smooth.findLastIndex((v) => v >= peakRatio);
-  if (end < 0) {
-    return argmaxLatest(smooth, 0, smooth.length - 1);
+// 新しい区間から順に見て、minSeasonWeeks 週以上続く最初の旬の山。週ごとの揺れで 1〜2 週だけ超えた区間は旬としない。
+// ただし最新の週まで続く区間は、短くても旬とする（始まったばかりの旬は、まだ短い）
+function latestPeakIndex(smooth, peakRatio, minSeasonWeeks) {
+  let end = smooth.length - 1;
+  while (end >= 0) {
+    if (smooth[end] < peakRatio) {
+      end -= 1;
+      continue;
+    }
+    let start = end;
+    while (start > 0 && smooth[start - 1] >= peakRatio) start -= 1;
+    if (end === smooth.length - 1 || end - start + 1 >= minSeasonWeeks) {
+      return argmaxLatest(smooth, start, end);
+    }
+    end = start - 1;
   }
-  let start = end;
-  while (start > 0 && smooth[start - 1] >= peakRatio) start -= 1;
-  return argmaxLatest(smooth, start, end);
+  return argmaxLatest(smooth, 0, smooth.length - 1);
 }
 
-export function supplyCalendar(seriesByItem, { minWeeks = 4, maxWeeks = 53, limit = Infinity, peakRatio = 1.5 } = {}) {
+export function supplyCalendar(seriesByItem, { minWeeks = 4, maxWeeks = 53, limit = Infinity, peakRatio = 1.5, minSeasonWeeks = 1 } = {}
+) {
   let first = null;
   let last = null;
   seriesByItem.forEach((series) => {
@@ -373,10 +384,12 @@ export function supplyCalendar(seriesByItem, { minWeeks = 4, maxWeeks = 53, limi
         ? { quantityPerDay: perDay[i], ratio: perDay[i] / base, price: weightedPrice(rows), days: rows.length }
         : null
     );
-    const peak = latestPeakIndex(
-      cells.map((c) => (c ? c.ratio : 0)),
-      peakRatio
-    );
+    // 取引のない週は 0 として平均する。smoothRatio は色に使う（週ごとの揺れでまだらにならないように）
+    const smooth = smoothRatios(cells.map((c) => (c ? c.ratio : 0)));
+    cells.forEach((c, i) => {
+      if (c) c.smoothRatio = smooth[i];
+    });
+    const peak = latestPeakIndex(smooth, peakRatio, minSeasonWeeks);
     items.push({ item, peakWeek: weeks[peak], cells, total: sumQuantity(byWeek.flat()) });
   });
   const kept = items.sort((a, b) => b.total - a.total).slice(0, limit);
