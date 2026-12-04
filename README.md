@@ -19,6 +19,7 @@
 | [開発の手順](docs/development.md) | テストと CI、CDN のライブラリーの版、Mutation testing、jev-lint、リリース |
 | [AGENTS.md](AGENTS.md) | 実装のきまり（英語）。処理を書くとき、直すときに守る |
 | [設計の判断](docs/decisions.md) | なぜそう作ったか |
+| [分析の記録](docs/analyses.md) | 市況データで試した分析と結果（品目どうしの関係など） |
 
 ## 構成
 
@@ -32,6 +33,7 @@
 | `supabase/functions/agri-mcp/` | MCP サーバー（Supabase Edge Function） |
 | `scripts/` | 読み取りの期待値の作成、データの古さの確かめ、CDN の integrity の計算、MCP サーバーへの計算の写し |
 | `tests/`、`tests/e2e/` | 読み取り、計算、MCP サーバーのテストと、Chrome で画面を開くテスト |
+| `analyses/` | 分析のスクリプト。DB を読むだけ。結果は `docs/analyses.md` |
 | `mutation/` | Mutation testing（mizchi/mutator）の道具と設定 |
 | `.github/workflows/` | 取り込み、公開と配備、テスト、データの古さの確かめ、半年ごとの確かめの Issue |
 | `docs/` | 文書 |

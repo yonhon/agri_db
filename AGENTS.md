@@ -18,6 +18,10 @@ agri_db has three parts that share one Supabase database (also used by field_pla
 - **Give a new table RLS and revoke anon and authenticated, unless the dashboard must read it.** The dashboard reads through views granted to anon. Do not touch the `field` schema; it belongs to field_plan.
 - **Repair data in the database in one transaction, after saving the affected rows and doing a dry run.** Tell the user what was changed and why. Record a fix that users can see in `dashboard/updates.json`.
 
+## Analyses
+
+- **Keep exploratory analyses out of the dashboard and the MCP server: put the script in `analyses/` and the results in `docs/analyses.md`.** A script there only reads the database, takes the last date as an argument so a result can be reproduced, and prints what chance alone would give (shuffled or random series) next to each result. Its extra packages go in `analyses/requirements.txt`, not in `requirements.txt`, which the ingest installs.
+
 ## Calculations
 
 - **Write every calculation in `dashboard/analytics.js`, and only there.** The dashboard (`dashboard/app.js`) imports it and only builds the screen. The MCP server reads a copy in `supabase/functions/agri-mcp/lib/`, which `scripts/sync-mcp-lib.mjs` writes before the tests and the deploy. Until 2026-12-03 the MCP server had its own copy, and the two had to be kept equal by hand.

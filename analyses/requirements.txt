@@ -1,0 +1,4 @@
+# analyses/ の分析だけが使う（取り込みには要らない）。入れ方は docs/analyses.md
+-r ../requirements.txt
+numpy==2.2.6
+pandas==2.3.3
