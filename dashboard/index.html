@@ -55,7 +55,7 @@
           <h2 class="updates-title">AIから市況データを使う（MCPコネクタ）</h2>
         </summary>
         <p class="mcp-connector-text">
-          Claude や ChatGPT などのAIの設定で、次のURLをコネクタとして追加すると（ログイン不要）、「今日いちばん割安な野菜は？」「レタスは今どの局面？」のように話しかけるだけで、割高・割安のランキング、前週比、相図の局面、日々の推移をもとにAIが分析して答えます。
+          Claude や ChatGPT などのAIの設定で、次のURLをコネクタとして追加すると（ログイン不要）、「今日いちばん割安な野菜は？」「レタスは今どの局面？」のように話しかけるだけで、割高・割安のランキング、前週比、相平面図の局面、日々の推移をもとにAIが分析して答えます。
         </p>
         <div class="mcp-connector-url">
           <code id="mcpConnectorUrl">https://byhthaiwbutqstrqbwwc.supabase.co/functions/v1/agri-mcp</code>
@@ -143,7 +143,7 @@
       <section class="middle-grid phase-grid">
         <article class="panel">
           <div class="panel-heading panel-heading-stacked">
-            <h2>販売価格中値の相図（水準 × 変化の速さ）</h2>
+            <h2>販売価格中値の相平面図<span class="heading-aside">（水準 × 変化の速さ）</span></h2>
             <p id="phaseMetaLabel" class="muted"></p>
           </div>
           <div class="control-group control-group-sm" role="group" aria-label="正規化の方法">
@@ -160,7 +160,7 @@
           <details class="muted chart-note chart-details">
             <summary>図の読み方</summary>
             <p>
-              横軸は価格の水準、縦軸は前週比（7日前からの変化）です。最新の点の前週比は、前週比マップの縦軸とほぼ同じ量です（移動平均のため、数値は少しずれます）。値動きに周期があると、時計回りの渦として現れます（右上→右下→左下→左上）。横軸と縦軸は同じ時点の値にそろえています。移動平均と時点合わせのため、最新の点はデータの最新日の約1週間前の状態です（足元の状況はKPIと2軸グラフで確認してください）。
+              横軸は価格の水準、縦軸は前週比（7日前からの変化）です。水準とその変化の速さで値動きの局面を表す、力学系の相平面図（phase portrait）の考え方です。最新の点の前週比は、前週比マップの縦軸とほぼ同じ量です（移動平均のため、数値は少しずれます）。値動きに周期があると、時計回りの渦として現れます（右上→右下→左下→左上）。横軸と縦軸は同じ時点の値にそろえています。移動平均と時点合わせのため、最新の点はデータの最新日の約1週間前の状態です（足元の状況はKPIと2軸グラフで確認してください）。
             </p>
           </details>
           <div id="phaseChart" class="chart chart-map"></div>
@@ -168,7 +168,7 @@
 
         <article class="panel">
           <div class="panel-heading panel-heading-stacked">
-            <h2>入荷量の相図（水準 × 変化の速さ）</h2>
+            <h2>入荷量の相平面図<span class="heading-aside">（水準 × 変化の速さ）</span></h2>
             <p id="qtyPhaseMetaLabel" class="muted"></p>
           </div>
           <div class="control-group control-group-sm" role="group" aria-label="正規化の方法">
@@ -185,7 +185,7 @@
           <details class="muted chart-note chart-details">
             <summary>図の読み方</summary>
             <p>
-              横軸は入荷量（7日間の1取引日平均）の水準、縦軸は前週比（7日前からの変化）です。最新の点の前週比は、前週比マップの横軸とほぼ同じ量です（移動平均と1取引日平均のため、数値は少しずれます）。価格の相図と同じく、最新の点はデータの最新日の約1週間前の状態です。色は価格への影響の向きを表します（赤: 値上がり方向、青: 値下がり方向）。入荷量が価格に先行する品目では、ここで青（出回りのピークへ）に入ると、価格の相図でも青（高値圏から下落）の方向へ動くことがあります。2つの相図は、位置ではなく色で見比べてください。
+              横軸は入荷量（7日間の1取引日平均）の水準、縦軸は前週比（7日前からの変化）です。最新の点の前週比は、前週比マップの横軸とほぼ同じ量です（移動平均と1取引日平均のため、数値は少しずれます）。価格の相平面図と同じく、最新の点はデータの最新日の約1週間前の状態です。色は価格への影響の向きを表します（赤: 値上がり方向、青: 値下がり方向）。入荷量が価格に先行する品目では、ここで青（出回りのピークへ）に入ると、価格の相平面図でも青（高値圏から下落）の方向へ動くことがあります。2つの相平面図は、位置ではなく色で見比べてください。
             </p>
           </details>
           <div id="qtyPhaseChart" class="chart chart-map"></div>

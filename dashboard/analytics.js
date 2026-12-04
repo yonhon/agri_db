@@ -126,7 +126,7 @@ export function computeWeekly(seriesByItem, latest) {
   return { recentStart, recentEnd: latest, priorStart, priorEnd, points };
 }
 
-// ---- 相図: 「7日 → 3日」の二段の移動平均 ----
+// ---- 相平面図: 「7日 → 3日」の二段の移動平均 ----
 
 // 1段目: 暦の7日間（その日を含む過去7日）の、1取引日あたりの入荷量と、入荷量加重平均の中値。
 // 暦の7日間には各曜日が1回ずつ入るので、曜日による偏りが消える。
@@ -195,7 +195,7 @@ export function periodRange(latest, earliest, periodDays) {
   return { start: periodDays > 0 ? shiftYmd(latest, -(periodDays - 1)) : earliest, end: latest };
 }
 
-// 相図の軌跡。表示期間の日ごとに 1 つ（計算できない日は null。グラフでは線を途切れさせる）。
+// 相平面図の軌跡。表示期間の日ごとに 1 つ（計算できない日は null。グラフでは線を途切れさせる）。
 // key は "p"（販売価格中値）または "q"（入荷量・1取引日平均）。
 // 縦軸の前週比（7日前からの変化）は区間 [t−7, t] の真ん中（t−3.5日）の速さを表すため、
 // 横軸の水準も同じ時刻（t−4日と t−3日の平均）にそろえる。
@@ -220,7 +220,7 @@ export function phaseTrack(series, range, key, minDays = 3) {
   });
 }
 
-// 相図の点（計算できた日だけ）。2 点に満たなければ null。
+// 相平面図の点（計算できた日だけ）。2 点に満たなければ null。
 export function computePhase(series, range, key, minDays = 3) {
   const valid = phaseTrack(series, range, key, minDays).filter(Boolean);
   if (valid.length < 2) {

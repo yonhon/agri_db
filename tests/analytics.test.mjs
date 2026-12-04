@@ -228,7 +228,7 @@ test("表示期間: 最新日を含めて periodDays 日。0 は全期間", () =
   assert.deepEqual(periodRange("2026-06-30", "2026-01-01", 0), { start: "2026-01-01", end: "2026-06-30" });
 });
 
-test("相図の点の実際の時点は、計算上の日付の 8〜7 日前。変化は 11 日前から 4 日前", () => {
+test("相平面図の点の実際の時点は、計算上の日付の 8〜7 日前。変化は 11 日前から 4 日前", () => {
   assert.deepEqual(actualTime("2026-06-20"), {
     asOfFrom: "2026-06-12",
     asOfTo: "2026-06-13",
@@ -242,7 +242,7 @@ test("相図の点の実際の時点は、計算上の日付の 8〜7 日前。�
 const LINEAR = daily(61, () => 100, (i) => 100 + i);
 const priceOf = (ymd) => 100 + (parseISODate(ymd) - parseISODate("2026-05-01")) / 864e5;
 
-test("相図の軌跡: 水準は t−8 と t−7 の中値の平均、変化は t−11 から t−4 への変化", () => {
+test("相平面図の軌跡: 水準は t−8 と t−7 の中値の平均、変化は t−11 から t−4 への変化", () => {
   const range = { start: "2026-06-10", end: "2026-06-20" };
   const track = phaseTrack(LINEAR, range, "p");
   assert.equal(track.length, 11);
@@ -259,7 +259,7 @@ test("相図の軌跡: 水準は t−8 と t−7 の中値の平均、変化は 
   close(qty.change, 0);
 });
 
-test("相図の軌跡: 計算できない日は null。点が 2 つに満たなければ相図は出さない", () => {
+test("相平面図の軌跡: 計算できない日は null。点が 2 つに満たなければ相平面図は出さない", () => {
   // 06-05 以降のデータがない。06-10 の点は 7 日前（06-03）の移動平均まで要る
   const cut = LINEAR.filter((r) => r.sale_date < "2026-06-05");
   const track = phaseTrack(cut, { start: "2026-06-01", end: "2026-06-12" }, "p");
@@ -270,7 +270,7 @@ test("相図の軌跡: 計算できない日は null。点が 2 つに満たな�
   assert.ok(computePhase(LINEAR, { start: "2026-06-19", end: "2026-06-20" }, "p"), "点が 2 つ");
 });
 
-test("相図の軌跡: 当日、7 日前、4 日前、3 日前のどれかが欠けたら、その日は null", () => {
+test("相平面図の軌跡: 当日、7 日前、4 日前、3 日前のどれかが欠けたら、その日は null", () => {
   // 06-02〜06-08 の 7 日、データがない（06-01 が最後で、06-09 から再開）。取引日の下限は 1 日。
   // 二段の移動平均が null になるのは 06-08〜06-10。そこに当日（t）、3 日前、4 日前、7 日前のどれか 1 つだけが入る日を選ぶ
   const gap = LINEAR.filter((r) => r.sale_date < "2026-06-02" || r.sale_date > "2026-06-08");
@@ -285,7 +285,7 @@ test("相図の軌跡: 当日、7 日前、4 日前、3 日前のどれかが欠
   assert.ok(at("2026-06-18"), "06-18 は欠けがない");
 });
 
-test("相図: 取引日の下限を渡せる", () => {
+test("相平面図: 取引日の下限を渡せる", () => {
   // 1 日おきのデータ。7 日の窓に 3〜4 日しか入らないので、下限 5 では点がなく、下限 3 ではある
   const sparse = LINEAR.filter((_, i) => i % 2 === 0);
   const range = { start: "2026-06-10", end: "2026-06-20" };
@@ -293,7 +293,7 @@ test("相図: 取引日の下限を渡せる", () => {
   assert.ok(computePhase(sparse, range, "p", 3));
 });
 
-test("相図: 水準は期間の中央値との比と Z スコア、変化は % と 0 を中心にした Z スコア", () => {
+test("相平面図: 水準は期間の中央値との比と Z スコア、変化は % と 0 を中心にした Z スコア", () => {
   const range = { start: "2026-06-10", end: "2026-06-20" };
   const phase = computePhase(LINEAR, range, "p");
   const track = phaseTrack(LINEAR, range, "p");

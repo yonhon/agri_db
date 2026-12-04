@@ -230,7 +230,7 @@ export const TOOLS = [
   {
     name: "get_phase_state",
     description:
-      "販売価格中値と入荷量の相図（水準 × 前週比）の状態（ダッシュボードの相図と同じ計算）。品目が値動きの周期のどの局面にいるか（例: 高値圏から下落、出回りのピークへ）を返す。7日→3日の二段移動平均を使い、最新の点はデータ最新日の約1週間前の状態。",
+      "販売価格中値と入荷量の相平面図（水準 × 前週比）の状態（ダッシュボードの相平面図と同じ計算）。品目が値動きの周期のどの局面にいるか（例: 高値圏から下落、出回りのピークへ）を返す。7日→3日の二段移動平均を使い、最新の点はデータ最新日の約1週間前の状態。",
     inputSchema: {
       type: "object",
       properties: {
@@ -262,7 +262,7 @@ export const TOOLS = [
         const price = computePhase(series, range, "p");
         const qty = computePhase(series, range, "q");
         if (!price || !qty) {
-          return { item, note: "表示期間に7日間で3日以上の取引がある日が少なく、相図を計算できません" };
+          return { item, note: "表示期間に7日間で3日以上の取引がある日が少なく、相平面図を計算できません" };
         }
         const last = (ph) => ph.points[ph.points.length - 1];
         const lp = last(price);
@@ -317,7 +317,7 @@ export const TOOLS = [
         notes: [
           "level_ratio は表示期間の中央値との比（1 = 中央値）。level_z / change_z は中央値・MAD基準のZスコア。",
           "change_7d_pct は前週比（7日前からの変化）。最新の点では get_weekly_change の変化率とほぼ同じ量だが、移動平均と1取引日平均を使うため数値は少しずれる。",
-          "相図は通常、右上→右下→左下→左上と時計回りに進む。入荷量が価格に先行する品目では、入荷量の局面が価格の局面に先立って現れる。",
+          "相平面図は通常、右上→右下→左下→左上と時計回りに進む。入荷量が価格に先行する品目では、入荷量の局面が価格の局面に先立って現れる。",
           "移動平均と時点合わせのため、最新の点は約1週間前の状態。足元の値は get_price_ranking や get_item_history で確認する。",
         ],
         items: results,

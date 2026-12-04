@@ -55,7 +55,7 @@ import {
     trendItems: [],
     focusItem: "",
     corrFocusItem: "",
-    // 軌跡・相図の正規化: "ratio" = 中央値比（対数軸） / "z" = 頑健なZスコア
+    // 軌跡・相平面図の正規化: "ratio" = 中央値比（対数軸） / "z" = 頑健なZスコア
     phaseScale: "ratio",
     // 直近の行だけで描画し、古い行を取得している間 true
     loadingOlder: false,
@@ -459,7 +459,7 @@ import {
     );
   }
 
-  // 表示期間の描画に要る、最新日からさかのぼる日数。相図は表示期間の7日前から計算し、
+  // 表示期間の描画に要る、最新日からさかのぼる日数。相平面図は表示期間の7日前から計算し、
   // その移動平均がさらに8日前までを使う。KPI の比較期間と前週比マップ（14日）もこの範囲に収まる。
   function lookbackDays(periodDays) {
     return Math.max(periodDays + 14, Number(config.kpiBaselineDays) || 14);
@@ -1521,7 +1521,7 @@ import {
     );
   }
 
-  // ---- 相図（7日 → 3日の二段の移動平均） ----
+  // ---- 相平面図（7日 → 3日の二段の移動平均） ----
 
   function getPeriodRange() {
     const latest = getLatestDate(state.rows);
@@ -1686,7 +1686,7 @@ import {
     return mode === "ratio" ? "表示期間の中央値との比" : "Zスコア（中央値・MAD基準）";
   }
 
-  // 相図（横軸: 水準 / 縦軸: 前週比 = 7日前からの変化）。spec.key が "p" なら販売価格中値、"q" なら入荷量（1取引日平均）
+  // 相平面図（横軸: 水準 / 縦軸: 前週比 = 7日前からの変化）。spec.key が "p" なら販売価格中値、"q" なら入荷量（1取引日平均）
   function renderPhasePortrait(spec) {
     const { chart, metaEl, noticeEl, key } = spec;
     const range = getPeriodRange();
