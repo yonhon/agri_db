@@ -54,7 +54,7 @@ jobs:
 
       # 配る形（public/）を、配る前に Chrome で開いて確かめる。失敗したら配らない
       - name: Setup Node
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@v7
         with:
           node-version: "24"
 
